@@ -37,9 +37,32 @@ dot -Tpdf docs/er/er_v1.dot -o docs/ER_v1.pdf
 dot -Tpng -Gdpi=110 docs/er/er_v1.dot -o docs/ER_v1.png
 ```
 
-## Later milestones
+## Building the database
 
-- **M2 (13 Dec 2026):** schema with all constraints, sample data, `build.sh`, queries 1–20, views.
-- **Final (27 Dec 2026):** functions, procedures, triggers, indexes and EXPLAIN, concurrency, security, tests, report, video, tag `v1.0`.
+```bash
+./build.sh cmpe351          # creates the database if needed, then runs sql/00…21 in order
+```
+
+`build.sh` runs every script with `psql -v ON_ERROR_STOP=1` on an empty
+database: `sql/00_reset.sql` (drops only schema `erp` and the project roles),
+`01_schema.sql`, `02_functions.sql`, `03_triggers.sql`, `04_views.sql`,
+`05_security.sql`, `06_seed.sql`, `07_indexes.sql`, `10_queries.sql`,
+`20_tests.sql`, `21_security_tests.sql`. Performance data
+(`perf/generate_perf_data.sql`) is loaded separately.
+
+## Milestone 2 (tag `m2`, in progress)
+
+| Deliverable | File |
+|---|---|
+| Schema with all constraints (23 tables) | [`sql/01_schema.sql`](sql/01_schema.sql) |
+| Mapping (B1), keys, referential actions, BR enforcement, B4 | [`docs/M2_schema.md`](docs/M2_schema.md) |
+| Build script | [`build.sh`](build.sh), [`sql/00_reset.sql`](sql/00_reset.sql) |
+| Sample data, queries 1–20, views | coming next |
+
+## Final (tag `v1.0`)
+
+Functions, procedures, triggers, indexes and EXPLAIN, concurrency, security,
+tests, report, video. (Since 1 December 2026, the entries have no fixed
+deadlines: each can be submitted until the end of the term.)
 
 Tools: PostgreSQL 16, psql, Graphviz (ER diagram).
