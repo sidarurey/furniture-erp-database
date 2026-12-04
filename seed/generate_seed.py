@@ -7,10 +7,15 @@ The output is committed, so build.sh does not need Python. The generator uses a
 fixed random seed (RANDOM_SEED), so every run produces the same file byte for
 byte (check: run it twice and `git diff` shows nothing).
 
-Part 1 (this file today): master data, stock rows, opening balances.
-Part 2: the 2026 business year (purchasing, production, sales, invoicing,
-payments, transfers, adjustments) simulated day by day so that the ledger,
-balances, totals and business rules stay consistent.
+Contents:
+  * generate_seed.py  master data, stock rows, opening balances, output file
+  * simulation.py     the 2026 business year day by day: sales orders, stock
+                      reservations, shipments, transfers, work orders, MRP
+                      purchasing with partial receipts
+  * finance.py        credit check (BR5), invoices, payments
+  * history.py        month-end cycle counts, audit trail of the 1 July price
+                      change and salary raises, December hotel-project plans
+  * check_seed.sql    checks the loaded data (volumes, BR consistency)
 """
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ from pathlib import Path
 
 import master_data as md
 from finance import Finance
+from history import History
 from simulation import Operations, SIM_END
 
 RANDOM_SEED = 351
@@ -57,7 +63,7 @@ def ascii_slug(s: str) -> str:
     return "".join(ch for ch in s.translate(table).lower() if ch.isalnum())
 
 
-class Seed(Finance, Operations):
+class Seed(History, Finance, Operations):
     def __init__(self) -> None:
         self.rng = random.Random(RANDOM_SEED)
         self.blocks: list[tuple[str, str, list[str], list[str]]] = []  # title, table, cols, rows
@@ -318,7 +324,7 @@ class Seed(Finance, Operations):
                            ("sales_order", "order_id"), ("purchase_order", "po_id"),
                            ("purchase_order_line", "po_line_id"), ("goods_receipt", "receipt_id"),
                            ("work_order", "work_order_id"), ("stock_movement", "movement_id"),
-                           ("invoice", "invoice_id"), ("payment", "payment_id")]:
+                           ("invoice", "invoice_id"), ("payment", "payment_id"), ("audit_log", "audit_id")]:
             out.append(f"SELECT setval(pg_get_serial_sequence('erp.{table}', '{col}'), "
                        f"(SELECT coalesce(max({col}), 0) + 1 FROM erp.{table}), false);")
         out += ["", "COMMIT;", ""]
@@ -334,6 +340,7 @@ class Seed(Finance, Operations):
         self.simulate()
         self.operations_blocks()
         self.finance_blocks()
+        self.audit_rows()
         self.write()
 
 

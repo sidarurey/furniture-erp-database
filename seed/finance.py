@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from simulation import SIM_END
 
@@ -26,7 +26,7 @@ VERY_LATE_PAYERS = ("Kaleiçi Butik Pansiyon", "Atakum Sahil Kafe", "Odunpazarı
 
 
 def cents(x: Decimal) -> Decimal:
-    return x.quantize(Decimal("0.01"))
+    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class Finance:

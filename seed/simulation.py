@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 import uuid
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 import master_data as md
 
@@ -187,7 +187,7 @@ class Operations:
         for ln, code in enumerate(chosen, start=1):
             lo, hi = QTY_RANGE[self.category[code]][0 if company else 1]
             q = Decimal(self.rng.randint(lo, hi))
-            price = (self.price_on(code, d) * (1 - c["discount"])).quantize(Decimal("0.01"))
+            price = (self.price_on(code, d) * (1 - c["discount"])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             lines.append([ln, code, q, price])
         # one order normally uses only a part (15-35 %) of the customer's credit limit
         cap = c["limit"] * Decimal(str(round(self.rng.uniform(0.15, 0.35), 2)))
@@ -208,7 +208,7 @@ class Operations:
         return o
 
     def order_net(self, o: dict) -> Decimal:
-        return sum(((l[2] * l[3]).quantize(Decimal("0.01")) for l in o["lines"]), Decimal(0))
+        return sum(((l[2] * l[3]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for l in o["lines"]), Decimal(0))
 
     def cancel(self, o: dict, d: date, note: str) -> None:
         if o["status"] == "CONFIRMED":
@@ -362,7 +362,7 @@ class Operations:
             pref = next(o for o in self.offers[code] if o["preferred"])
             position = self.stock[(code, "IST")] + self.outstanding(code) - open_req.get(code, Decimal(0))
             avg = self.avg_daily(self.consumption.get(code, []), di)
-            trigger = Decimal(str(rop)) + avg * Decimal(pref["lead"]) * 5 / 7
+            trigger = Decimal(str(rop)) + avg * Decimal(pref["lead"]) * 5 / 7 * Decimal("0.4")
             q = ceil_to(trigger + avg * 12 + Decimal(str(rop)) - position, lot_step(unit, Decimal(str(rop))))
             plan[code] = (position, trigger, q, pref)
         triggered = {c for c, (pos, trig, _q, _o) in plan.items() if pos < trig}
@@ -393,7 +393,7 @@ class Operations:
         inflation = Decimal(str(0.80 + 0.20 * (d.timetuple().tm_yday / 340)))
         for ln, (code, q, offer) in enumerate(lines, start=1):
             pl = {"id": len(self.po_lines) + 1, "po": po, "line_no": ln, "material": code, "qty": q,
-                  "price": (offer["price"] * inflation).quantize(Decimal("0.01")), "received": Decimal(0)}
+                  "price": (offer["price"] * inflation).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "received": Decimal(0)}
             self.po_lines.append(pl)
             if cancelled:
                 continue
@@ -436,6 +436,9 @@ class Operations:
             self.new_orders(d)
             self.transfers_out(d)
             self.plan_production(d)
+            self.december_plans(d)      # History mixin (history.py)
+            if self.is_month_end(d):
+                self.cycle_count(d)
             if d.weekday() in (0, 3):
                 self.purchasing(d)
             elif any(w.get("blocked") for w in self.wos if w["status"] == "RELEASED"):
@@ -491,7 +494,7 @@ def slug(s: str) -> str:
 
 
 def qty_dec(x) -> Decimal:
-    return Decimal(str(x)).quantize(Decimal("0.001"))
+    return Decimal(str(x)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)   # like PostgreSQL round()
 
 
 def lot_step(unit: str, rop: Decimal) -> Decimal:
