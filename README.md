@@ -50,6 +50,11 @@ database: `sql/00_reset.sql` (drops only schema `erp` and the project roles),
 `20_tests.sql`, `21_security_tests.sql`. Performance data
 (`perf/generate_perf_data.sql`) is loaded separately.
 
+```bash
+psql -X -d cmpe351 -f seed/check_seed.sql   # every row must say PASS
+python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql (same output every time)
+```
+
 ## Milestone 2 (tag `m2`, in progress)
 
 | Deliverable | File |
@@ -57,7 +62,9 @@ database: `sql/00_reset.sql` (drops only schema `erp` and the project roles),
 | Schema with all constraints (23 tables) | [`sql/01_schema.sql`](sql/01_schema.sql) |
 | Mapping (B1), keys, referential actions, BR enforcement, B4 | [`docs/M2_schema.md`](docs/M2_schema.md) |
 | Build script | [`build.sh`](build.sh), [`sql/00_reset.sql`](sql/00_reset.sql) |
-| Sample data, queries 1–20, views | coming next |
+| Sample data: the 2026 business year, generated deterministically | [`sql/06_seed.sql`](sql/06_seed.sql), generator [`seed/`](seed/generate_seed.py), description in [`docs/M2_schema.md`](docs/M2_schema.md#7-sample-data-sql06_seedsql) |
+| Checks of the sample data (volumes, consistency) | [`seed/check_seed.sql`](seed/check_seed.sql) |
+| Queries 1–20, views | coming next |
 
 ## Final (tag `v1.0`)
 
