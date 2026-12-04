@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 import master_data as md
+from finance import Finance
 from simulation import Operations, SIM_END
 
 RANDOM_SEED = 351
@@ -56,7 +57,7 @@ def ascii_slug(s: str) -> str:
     return "".join(ch for ch in s.translate(table).lower() if ch.isalnum())
 
 
-class Seed(Operations):
+class Seed(Finance, Operations):
     def __init__(self) -> None:
         self.rng = random.Random(RANDOM_SEED)
         self.blocks: list[tuple[str, str, list[str], list[str]]] = []  # title, table, cols, rows
@@ -316,7 +317,8 @@ class Seed(Operations):
                            ("item", "item_id"), ("supplier", "supplier_id"), ("customer", "customer_id"),
                            ("sales_order", "order_id"), ("purchase_order", "po_id"),
                            ("purchase_order_line", "po_line_id"), ("goods_receipt", "receipt_id"),
-                           ("work_order", "work_order_id"), ("stock_movement", "movement_id")]:
+                           ("work_order", "work_order_id"), ("stock_movement", "movement_id"),
+                           ("invoice", "invoice_id"), ("payment", "payment_id")]:
             out.append(f"SELECT setval(pg_get_serial_sequence('erp.{table}', '{col}'), "
                        f"(SELECT coalesce(max({col}), 0) + 1 FROM erp.{table}), false);")
         out += ["", "COMMIT;", ""]
@@ -331,6 +333,7 @@ class Seed(Operations):
         self.opening_balances()
         self.simulate()
         self.operations_blocks()
+        self.finance_blocks()
         self.write()
 
 

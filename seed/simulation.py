@@ -71,7 +71,8 @@ def ceil_to(x: Decimal, step: Decimal) -> Decimal:
 
 
 class Operations:
-    """Mixin for Seed: the operational part of the 2026 simulation."""
+    """Mixin for Seed: the operational part of the 2026 simulation. The finance
+    steps (credit_ok, after_shipment, daily_finance) come from finance.Finance."""
 
     # ------------------------------------------------------------ calendar
     def calendar(self) -> None:
@@ -188,8 +189,9 @@ class Operations:
             q = Decimal(self.rng.randint(lo, hi))
             price = (self.price_on(code, d) * (1 - c["discount"])).quantize(Decimal("0.01"))
             lines.append([ln, code, q, price])
-        # an order normally uses at most ~45 % of the customer's credit limit
-        while sum(l[2] * l[3] for l in lines) * Decimal("1.2") > c["limit"] * Decimal("0.45"):
+        # one order normally uses only a part (15-35 %) of the customer's credit limit
+        cap = c["limit"] * Decimal(str(round(self.rng.uniform(0.15, 0.35), 2)))
+        while sum(l[2] * l[3] for l in lines) * Decimal("1.2") > cap:
             big = max(lines, key=lambda l: l[2] * l[3])
             if big[2] <= 1:
                 break
@@ -207,9 +209,6 @@ class Operations:
 
     def order_net(self, o: dict) -> Decimal:
         return sum(((l[2] * l[3]).quantize(Decimal("0.01")) for l in o["lines"]), Decimal(0))
-
-    def credit_ok(self, o: dict, d: date) -> bool:   # replaced by the finance part
-        return True
 
     def cancel(self, o: dict, d: date, note: str) -> None:
         if o["status"] == "CONFIRMED":
@@ -256,9 +255,6 @@ class Operations:
                 self.move(code, o["wh"], "ISSUE", -q, ts, clerk, sales_order_id=o["id"])
             o["status"], o["shipped"], o["ship_day"] = "SHIPPED", ts, d
             self.after_shipment(o, d)
-
-    def after_shipment(self, o: dict, d: date) -> None:   # replaced by the finance part
-        pass
 
     # ------------------------------------------------------------ transfers
     def transfers_in(self, d: date) -> None:
@@ -367,7 +363,7 @@ class Operations:
             position = self.stock[(code, "IST")] + self.outstanding(code) - open_req.get(code, Decimal(0))
             avg = self.avg_daily(self.consumption.get(code, []), di)
             trigger = Decimal(str(rop)) + avg * Decimal(pref["lead"]) * 5 / 7
-            q = ceil_to(trigger + avg * 16 + Decimal(str(rop)) - position, lot_step(unit, Decimal(str(rop))))
+            q = ceil_to(trigger + avg * 12 + Decimal(str(rop)) - position, lot_step(unit, Decimal(str(rop))))
             plan[code] = (position, trigger, q, pref)
         triggered = {c for c, (pos, trig, _q, _o) in plan.items() if pos < trig}
         # the buyer also tops up other materials of the same supplier that are getting low,
@@ -426,15 +422,17 @@ class Operations:
     # ------------------------------------------------------------- the year
     def simulate(self) -> None:
         self.setup_operations()
+        self.setup_finance()            # Finance mixin (finance.py)
         for d in self.days:
             if d > SIM_END:
                 break
             self.goods_receipts(d)
             self.transfers_in(d)
             self.production(d)
-            self.daily_finance(d)
+            self.daily_finance(d)       # payments received today
             self.confirmations(d)
             self.shipments(d)
+            self.daily_finance(d)       # paid on delivery (individual customers)
             self.new_orders(d)
             self.transfers_out(d)
             self.plan_production(d)
@@ -445,9 +443,6 @@ class Operations:
             for w in self.wos:
                 w.pop("blocked", None)
         self.finish_year()
-
-    def daily_finance(self, d: date) -> None:   # replaced by the finance part
-        pass
 
     def finish_year(self) -> None:
         # POs created on the last working day are still drafts (not sent yet)
