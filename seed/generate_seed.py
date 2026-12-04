@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 import master_data as md
+from simulation import Operations, SIM_END
 
 RANDOM_SEED = 351
 OUT = Path(__file__).resolve().parent.parent / "sql" / "06_seed.sql"
@@ -55,7 +56,7 @@ def ascii_slug(s: str) -> str:
     return "".join(ch for ch in s.translate(table).lower() if ch.isalnum())
 
 
-class Seed:
+class Seed(Operations):
     def __init__(self) -> None:
         self.rng = random.Random(RANDOM_SEED)
         self.blocks: list[tuple[str, str, list[str], list[str]]] = []  # title, table, cols, rows
@@ -289,6 +290,12 @@ class Seed:
             out.append(",\n".join(f"  ({r})" for r in self.movement_rows) + ";")
             out.append("")
         out += [
+            "-- Order totals = sum of the lines (query 8 must return 0 rows). Idempotent:",
+            "-- when trigger 3 already kept the totals, this changes nothing.",
+            "UPDATE erp.sales_order o SET total_amount = l.total",
+            "FROM (SELECT order_id, sum(line_total) AS total FROM erp.sales_order_line GROUP BY order_id) l",
+            "WHERE o.order_id = l.order_id AND o.total_amount <> l.total;",
+            "",
             "-- Balances = sum of the ledger (BR6). Idempotent: when trigger 1 already",
             "-- maintained stock during the inserts above, this changes nothing.",
             "UPDATE erp.stock s SET on_hand = m.total",
@@ -296,11 +303,20 @@ class Seed:
             "      FROM erp.stock_movement GROUP BY item_id, warehouse_id) m",
             "WHERE s.item_id = m.item_id AND s.warehouse_id = m.warehouse_id AND s.on_hand <> m.total;",
             "",
+            "-- Reservations = lines of the CONFIRMED (not yet shipped) orders (BR2)",
+            "UPDATE erp.stock s SET reserved = r.total",
+            "FROM (SELECT l.product_id, o.warehouse_id, sum(l.quantity) AS total",
+            "      FROM erp.sales_order o JOIN erp.sales_order_line l USING (order_id)",
+            "      WHERE o.status = 'CONFIRMED' GROUP BY l.product_id, o.warehouse_id) r",
+            "WHERE s.item_id = r.product_id AND s.warehouse_id = r.warehouse_id AND s.reserved <> r.total;",
+            "",
             "-- Identity sequences continue after the explicit ids used above",
         ]
         for table, col in [("department", "department_id"), ("employee", "employee_id"), ("warehouse", "warehouse_id"),
                            ("item", "item_id"), ("supplier", "supplier_id"), ("customer", "customer_id"),
-                           ("stock_movement", "movement_id")]:
+                           ("sales_order", "order_id"), ("purchase_order", "po_id"),
+                           ("purchase_order_line", "po_line_id"), ("goods_receipt", "receipt_id"),
+                           ("work_order", "work_order_id"), ("stock_movement", "movement_id")]:
             out.append(f"SELECT setval(pg_get_serial_sequence('erp.{table}', '{col}'), "
                        f"(SELECT coalesce(max({col}), 0) + 1 FROM erp.{table}), false);")
         out += ["", "COMMIT;", ""]
@@ -313,6 +329,8 @@ class Seed:
         self.customers()
         self.stock_rows()
         self.opening_balances()
+        self.simulate()
+        self.operations_blocks()
         self.write()
 
 
