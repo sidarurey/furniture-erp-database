@@ -362,7 +362,8 @@ class Operations:
             pref = next(o for o in self.offers[code] if o["preferred"])
             position = self.stock[(code, "IST")] + self.outstanding(code) - open_req.get(code, Decimal(0))
             avg = self.avg_daily(self.consumption.get(code, []), di)
-            trigger = Decimal(str(rop)) + avg * Decimal(pref["lead"]) * 5 / 7 * Decimal("0.4")
+            # the buyer orders a little late: stock often dips below the reorder point before the goods arrive
+            trigger = Decimal(str(rop)) * Decimal("0.8") + avg * Decimal(pref["lead"]) * 5 / 7 * Decimal("0.4")
             q = ceil_to(trigger + avg * 12 + Decimal(str(rop)) - position, lot_step(unit, Decimal(str(rop))))
             plan[code] = (position, trigger, q, pref)
         triggered = {c for c, (pos, trig, _q, _o) in plan.items() if pos < trig}
