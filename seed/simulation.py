@@ -1,7 +1,7 @@
 """Day-by-day simulation of the 2026 business year (part 2 of the seed).
 
 Used by generate_seed.py (class Seed inherits from Operations). Every working
-day of 2026 up to the scenario's "today" (SIM_END) runs these steps in this
+day of 2026 (up to SIM_END, 31 December) runs these steps in this
 order, with a clock that only moves forward, so the stock-movement ledger is
 chronological and never makes a balance negative (BR1, BR6):
 
@@ -29,7 +29,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 import master_data as md
 
 SIM_START = date(2026, 1, 2)
-SIM_END = date(2026, 12, 3)            # the scenario's "today": the data ends here
+SIM_END = date(2026, 12, 31)           # the data covers 1 January - 31 December 2026 (Part D)
 PRICE_CHANGE_DAY = date(2026, 7, 1)
 # Official holidays in Türkiye in 2026 (no business on these days)
 HOLIDAYS = {date(2026, 1, 1), date(2026, 3, 20), date(2026, 4, 23), date(2026, 5, 1), date(2026, 5, 19),

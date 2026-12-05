@@ -10,7 +10,7 @@
 * Payments: individuals pay when the goods are delivered (card or cash);
   companies pay on time, late or very late, sometimes in two parts. The sum of
   the payments of an invoice never exceeds its total (BR9). Payments planned
-  after the scenario's "today" are not in the data, so some invoices are open.
+  after 31 December 2026 are not in the data, so some invoices are open.
 """
 from __future__ import annotations
 

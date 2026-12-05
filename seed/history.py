@@ -7,7 +7,7 @@
   values, so the history of these changes exists only in erp.audit_log, in the
   same format that the audit trigger (BR11) writes.
 * December 2026: two large work orders for a hotel project are planned for
-  the middle of December; their materials are not all in stock yet (query 9).
+  early January 2027; their materials are not all in stock yet (query 9).
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 # Promotions after the July raise: employee_no -> (date, old salary)
 PROMOTIONS = {"E-008": ("2026-10-01 10:30:00+03", 52000), "E-020": ("2026-09-01 10:15:00+03", 54000)}
 HOTEL_PROJECT = [("P-TB-002", 40), ("P-SF-001", 30), ("P-BD-001", 30)]
-HOTEL_PROJECT_DAY = date(2026, 12, 1)
+HOTEL_PROJECT_DAY = date(2026, 12, 21)
 
 
 class History:
