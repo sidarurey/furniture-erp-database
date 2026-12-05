@@ -75,7 +75,11 @@ python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql
 |---|---|
 | Functions `material_requirements` (table function), `order_total`, `customer_open_balance` | [`sql/02_functions.sql`](sql/02_functions.sql) |
 | Triggers 1–4 of the scenario + guards for BR6, BR9, BR10, BR11 | [`sql/03_triggers.sql`](sql/03_triggers.sql) |
-| Procedures, tests, indexes and EXPLAIN, concurrency, security, report, video | coming next | (Since 1 December 2026, the entries have no fixed
-deadlines: each can be submitted until the end of the term.)
+| Procedures `confirm_sales_order`, `ship_sales_order`, `receive_purchase_order_line`, `complete_work_order` | [`sql/02_functions.sql`](sql/02_functions.sql) |
+| Tests: a breaking test for every BR (prints PASS), valid operations, G1 rollbacks | [`sql/20_tests.sql`](sql/20_tests.sql) |
+| Indexes and EXPLAIN, concurrency, security, report, video | coming next |
+
+(Since 1 December 2026, the entries have no fixed deadlines: each can be
+submitted until the end of the term.)
 
 Tools: PostgreSQL 16, psql, Graphviz (ER diagram).
