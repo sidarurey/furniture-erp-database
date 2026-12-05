@@ -240,6 +240,20 @@ BEGIN
         RAISE EXCEPTION 'sales order % has no lines and cannot be confirmed', v_order.order_no
             USING ERRCODE = 'check_violation';
     END IF;
+    -- A sales clerk confirms only orders of the customers assigned to them.
+    -- Row-level security (05_security.sql) does not protect this: the
+    -- procedure runs as its owner, who bypasses RLS, so the check is
+    -- repeated here for a login that is a member of sales_clerk.
+    IF EXISTS (SELECT 1 FROM pg_auth_members m
+               JOIN pg_roles r ON r.oid = m.roleid
+               JOIN pg_roles u ON u.oid = m.member
+               WHERE r.rolname = 'sales_clerk' AND u.rolname = session_user)
+       AND (SELECT c.sales_rep_id FROM erp.customer c WHERE c.customer_id = v_order.customer_id)
+           IS DISTINCT FROM erp.current_employee_id() THEN
+        RAISE EXCEPTION 'sales order % belongs to a customer of another sales representative; % cannot confirm it',
+            v_order.order_no, session_user
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
 
     -- BR5: credit check, customer locked
     SELECT * INTO v_customer FROM erp.customer WHERE customer_id = v_order.customer_id FOR UPDATE;
