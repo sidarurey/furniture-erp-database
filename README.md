@@ -51,11 +51,13 @@ database: `sql/00_reset.sql` (drops only schema `erp` and the project roles),
 (`perf/generate_perf_data.sql`) is loaded separately.
 
 ```bash
+psql -X -d cmpe351 -f sql/10_queries.sql     # the 20 queries with their results
+psql -X -d cmpe351 -f sql/20_tests.sql       # tests; every line says PASS (changes are rolled back)
 psql -X -d cmpe351 -f seed/check_seed.sql   # every row must say PASS
 python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql (same output every time)
 ```
 
-## Milestone 2 (tag `m2`, in progress)
+## Milestone 2 (tag `m2`)
 
 | Deliverable | File |
 |---|---|
@@ -64,7 +66,8 @@ python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql
 | Build script | [`build.sh`](build.sh), [`sql/00_reset.sql`](sql/00_reset.sql) |
 | Sample data: the 2026 business year, generated deterministically | [`sql/06_seed.sql`](sql/06_seed.sql), generator [`seed/`](seed/generate_seed.py), description in [`docs/M2_schema.md`](docs/M2_schema.md#7-sample-data-sql06_seedsql) |
 | Checks of the sample data (volumes, consistency) | [`seed/check_seed.sql`](seed/check_seed.sql) |
-| Queries 1–20, views | coming next |
+| The 20 queries (business question and expected rows above each) | [`sql/10_queries.sql`](sql/10_queries.sql) |
+| The five required views + updatable view `v_active_customers` WITH CHECK OPTION | [`sql/04_views.sql`](sql/04_views.sql) (rejected update demonstrated in [`sql/20_tests.sql`](sql/20_tests.sql)) |
 
 ## Final (tag `v1.0`)
 
