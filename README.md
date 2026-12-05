@@ -69,10 +69,13 @@ python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql
 | The 20 queries (business question and expected rows above each) | [`sql/10_queries.sql`](sql/10_queries.sql) |
 | The five required views + updatable view `v_active_customers` WITH CHECK OPTION | [`sql/04_views.sql`](sql/04_views.sql) (rejected update demonstrated in [`sql/20_tests.sql`](sql/20_tests.sql)) |
 
-## Final (tag `v1.0`)
+## Final (tag `v1.0`, in progress)
 
-Functions, procedures, triggers, indexes and EXPLAIN, concurrency, security,
-tests, report, video. (Since 1 December 2026, the entries have no fixed
+| Deliverable | File |
+|---|---|
+| Functions `material_requirements` (table function), `order_total`, `customer_open_balance` | [`sql/02_functions.sql`](sql/02_functions.sql) |
+| Triggers 1–4 of the scenario + guards for BR6, BR9, BR10, BR11 | [`sql/03_triggers.sql`](sql/03_triggers.sql) |
+| Procedures, tests, indexes and EXPLAIN, concurrency, security, report, video | coming next | (Since 1 December 2026, the entries have no fixed
 deadlines: each can be submitted until the end of the term.)
 
 Tools: PostgreSQL 16, psql, Graphviz (ER diagram).
