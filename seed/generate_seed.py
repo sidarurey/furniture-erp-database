@@ -179,6 +179,14 @@ class Seed(History, Finance, Operations):
             self.offers[code] = offers
             for o in offers:
                 rows.append([self.supplier_id[o["supplier"]], self.item_id[code], o["price"], o["lead"], o["preferred"]])
+        # the wholesaler: every material of a few simple products, never preferred
+        wanted = sorted({m for p in md.WHOLESALER_PRODUCTS for m, _net in md.BOM[p]})
+        ref = {m[0]: m[4] for m in md.MATERIALS}
+        for code in wanted:
+            o = {"supplier": md.WHOLESALER, "price": money(ref[code] * self.rng.uniform(1.14, 1.22)),
+                 "lead": md.LEAD_TIME[md.WHOLESALER], "preferred": False}
+            self.offers[code].append(o)
+            rows.append([self.supplier_id[md.WHOLESALER], self.item_id[code], o["price"], o["lead"], False])
         self.add("Supplier offers (M:N supplier–material; one preferred per material)", "supplier_offer",
                  ["supplier_id", "material_id", "unit_price", "lead_time_days", "is_preferred"], rows)
 

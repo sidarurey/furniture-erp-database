@@ -211,11 +211,16 @@ SUPPLIERS = [
     ("S-012", "Ambalajcım Karton Ltd. Şti.", "Manisa", ["PACKAGING"]),
     ("S-013", "Akdeniz Ahşap Ticaret Ltd. Şti.", "Antalya", ["WOOD"]),
     ("S-014", "Tutkal Kimya Sanayi A.Ş.", "Adana", ["FINISH", "PACKAGING"]),
+    ("S-015", "Mobilya Market Toptan Malzeme A.Ş.", "Istanbul", []),   # wholesaler, see WHOLESALER_PRODUCTS
 ]
+# The wholesaler S-015 sells every material of these simple products (a few
+# percent dearer, short lead time, never preferred) — query 14 (relational division).
+WHOLESALER = "S-015"
+WHOLESALER_PRODUCTS = ["P-CH-002", "P-TB-003", "P-SH-001"]
 # Typical lead times per supplier (days)
 LEAD_TIME = {"S-001": 10, "S-002": 12, "S-003": 7, "S-004": 6, "S-005": 3, "S-006": 9,
              "S-007": 14, "S-008": 8, "S-009": 5, "S-010": 9, "S-011": 4, "S-012": 5,
-             "S-013": 18, "S-014": 11}
+             "S-013": 18, "S-014": 11, "S-015": 2}
 
 # ------------------------------------------------------------------ customers
 # Cities with population weights for individual customers. Istanbul/Ankara/Izmir

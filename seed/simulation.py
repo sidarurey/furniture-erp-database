@@ -31,9 +31,9 @@ import master_data as md
 SIM_START = date(2026, 1, 2)
 SIM_END = date(2026, 12, 31)           # the data covers 1 January - 31 December 2026 (Part D)
 PRICE_CHANGE_DAY = date(2026, 7, 1)
-# Official holidays in Türkiye in 2026 (no business on these days)
+# Official holidays in Türkiye in 2026 (and 1 January 2027) (no business on these days)
 HOLIDAYS = {date(2026, 1, 1), date(2026, 3, 20), date(2026, 4, 23), date(2026, 5, 1), date(2026, 5, 19),
-            date(2026, 5, 27), date(2026, 5, 28), date(2026, 5, 29), date(2026, 7, 15), date(2026, 10, 29)}
+            date(2026, 5, 27), date(2026, 5, 28), date(2026, 5, 29), date(2026, 7, 15), date(2026, 10, 29), date(2027, 1, 1)}
 ORDERS_PER_DAY = 1.85
 MONTH_FACTOR = {1: 0.75, 2: 0.8, 3: 1.0, 4: 1.1, 5: 1.15, 6: 1.1, 7: 0.9, 8: 0.8, 9: 1.2, 10: 1.25, 11: 1.15, 12: 1.0}
 
