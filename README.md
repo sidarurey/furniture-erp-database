@@ -77,7 +77,9 @@ python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql
 | Triggers 1–4 of the scenario + guards for BR6, BR9, BR10, BR11 | [`sql/03_triggers.sql`](sql/03_triggers.sql) |
 | Procedures `confirm_sales_order`, `ship_sales_order`, `receive_purchase_order_line`, `complete_work_order` | [`sql/02_functions.sql`](sql/02_functions.sql) |
 | Tests: a breaking test for every BR (prints PASS), valid operations, G1 rollbacks | [`sql/20_tests.sql`](sql/20_tests.sql) |
-| Indexes and EXPLAIN, concurrency, security, report, video | coming next |
+| Roles, least-privilege grants, row-level security (bonus): demo logins `mert.kaya` (sales_clerk), `emre.kurt` (warehouse_clerk) | [`sql/05_security.sql`](sql/05_security.sql) |
+| Security tests: allowed and denied actions of every role (SET ROLE / SET SESSION AUTHORIZATION) | [`sql/21_security_tests.sql`](sql/21_security_tests.sql) |
+| Indexes and EXPLAIN, concurrency, other bonuses, report, video | coming next |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)
