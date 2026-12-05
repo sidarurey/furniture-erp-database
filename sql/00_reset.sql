@@ -15,8 +15,9 @@ DECLARE
     r text;
 BEGIN
     FOREACH r IN ARRAY ARRAY[
-        -- demo login users (members of the clerk-like roles)
-        'erp_demo_sales', 'erp_demo_warehouse',
+        -- demo login users (members of the clerk-like roles); a login is the
+        -- local part of the employee's e-mail (E-003 Mert Kaya, E-010 Emre Kurt)
+        'mert.kaya', 'emre.kurt',
         -- the seven group roles of the scenario
         'erp_admin', 'sales_clerk', 'warehouse_clerk', 'production_planner',
         'accountant', 'hr_officer', 'auditor']
