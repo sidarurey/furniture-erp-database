@@ -57,6 +57,22 @@ psql -X -d cmpe351 -f seed/check_seed.sql   # every row must say PASS
 python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql (same output every time)
 ```
 
+Index experiments (Part F) need the performance data, so they use a second
+database; the project roles are shared by both databases of the cluster:
+
+```bash
+./build.sh cmpe351_perf
+psql -X -v ON_ERROR_STOP=1 -d cmpe351_perf -f perf/generate_perf_data.sql   # +300,000 ledger rows, ~45 s
+psql -X -v ON_ERROR_STOP=1 -d cmpe351_perf -f sql/07_indexes.sql            # ANALYZE + EXPLAIN before/after
+```
+
+Concurrency experiments (Part G2) run two psql sessions at the same time in a
+lab copy (`cmpe351_conc`, rebuilt for every experiment):
+
+```bash
+concurrency/run.sh all      # or 1, 2, 3, 4; real output goes to concurrency/output/
+```
+
 ## Milestone 2 (tag `m2`)
 
 | Deliverable | File |
@@ -79,7 +95,10 @@ python3 seed/generate_seed.py               # only to regenerate sql/06_seed.sql
 | Tests: a breaking test for every BR (prints PASS), valid operations, G1 rollbacks | [`sql/20_tests.sql`](sql/20_tests.sql) |
 | Roles, least-privilege grants, row-level security (bonus): demo logins `mert.kaya` (sales_clerk), `emre.kurt` (warehouse_clerk) | [`sql/05_security.sql`](sql/05_security.sql) |
 | Security tests: allowed and denied actions of every role (SET ROLE / SET SESSION AUTHORIZATION) | [`sql/21_security_tests.sql`](sql/21_security_tests.sql) |
-| Indexes and EXPLAIN, concurrency, other bonuses, report, video | coming next |
+| Performance data: 300,000 extra rows in the stock ledger | [`perf/generate_perf_data.sql`](perf/generate_perf_data.sql) |
+| Indexes (composite, FK, partial, expression) and EXPLAIN (ANALYZE, BUFFERS) before/after | [`sql/07_indexes.sql`](sql/07_indexes.sql), [`perf/explain_results.txt`](perf/explain_results.txt) |
+| Concurrency: lost update, repeatable read, deadlock, write skew (two sessions each) | [`concurrency/`](concurrency/), real output in [`concurrency/output/`](concurrency/output/) |
+| Other bonuses, report, video | coming next |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)
