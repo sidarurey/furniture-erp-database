@@ -30,16 +30,34 @@ SET client_min_messages = warning;
 SET search_path = erp, public;
 
 -- ---------------------------------------------------------------------
--- Roles. Created here, dropped by 00_reset.sql (roles belong to the whole
--- cluster, not to one database).
+-- Roles. Roles belong to the whole cluster, not to one database, so the
+-- same roles may already exist when a second copy of the project is built
+-- in another database of the cluster (e.g. cmpe351_perf next to
+-- cmpe351_build). They are therefore created only when missing, and their
+-- attributes and memberships are set every time.
 -- ---------------------------------------------------------------------
-CREATE ROLE erp_admin          NOLOGIN;
-CREATE ROLE sales_clerk        NOLOGIN;
-CREATE ROLE warehouse_clerk    NOLOGIN;
-CREATE ROLE production_planner NOLOGIN;
-CREATE ROLE accountant         NOLOGIN;
-CREATE ROLE hr_officer         NOLOGIN;
-CREATE ROLE auditor            NOLOGIN;
+DO $$
+DECLARE
+    r text;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['erp_admin', 'sales_clerk', 'warehouse_clerk',
+                             'production_planner', 'accountant', 'hr_officer', 'auditor',
+                             'mert.kaya', 'emre.kurt']
+    LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+            EXECUTE format('CREATE ROLE %I', r);
+        END IF;
+    END LOOP;
+END $$;
+
+-- the seven group roles cannot log in
+ALTER ROLE erp_admin          NOLOGIN;
+ALTER ROLE sales_clerk        NOLOGIN;
+ALTER ROLE warehouse_clerk    NOLOGIN;
+ALTER ROLE production_planner NOLOGIN;
+ALTER ROLE accountant         NOLOGIN;
+ALTER ROLE hr_officer         NOLOGIN;
+ALTER ROLE auditor            NOLOGIN;
 
 -- Demo login users. The login name is the local part of the employee's
 -- e-mail, so erp.current_employee_id() knows who is working:
@@ -48,8 +66,10 @@ CREATE ROLE auditor            NOLOGIN;
 -- No password is stored in the repository: on a local socket the default
 -- pg_hba "trust"/"peer" rule lets them in; for a network login the
 -- administrator sets one with \password "mert.kaya".
-CREATE ROLE "mert.kaya" LOGIN IN ROLE sales_clerk;
-CREATE ROLE "emre.kurt" LOGIN IN ROLE warehouse_clerk;
+ALTER ROLE "mert.kaya" LOGIN;
+ALTER ROLE "emre.kurt" LOGIN;
+GRANT sales_clerk     TO "mert.kaya";
+GRANT warehouse_clerk TO "emre.kurt";
 
 -- ---------------------------------------------------------------------
 -- Nothing for PUBLIC. By default every role may use a new schema's
