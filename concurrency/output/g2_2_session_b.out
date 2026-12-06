@@ -1,0 +1,38 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_2 session B';
+SET
+[B t=0.5] REPEATABLE READ: read the stock level (the snapshot is taken now)
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT s.on_hand AS b_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST' 
+[B] read on_hand = 100.000
+[B t=1.5] write back old - 5 — waits for A, then fails when A commits
+UPDATE erp.stock SET on_hand = 100.000 - 5
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+psql:g2_2_session_b.sql:27: ERROR:  could not serialize access due to concurrent update
+ROLLBACK;
+ROLLBACK
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:41.564052+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+       2.5
+(1 row)
+
+[B t=3.5] retry the whole transaction with a new snapshot
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT s.on_hand AS b_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST' 
+[B] read on_hand = 90.000
+UPDATE erp.stock SET on_hand = 90.000 - 5
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+COMMIT;
+COMMIT

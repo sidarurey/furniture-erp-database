@@ -1,0 +1,113 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_1 session A';
+SET
+[A setup] P-CH-003 in IST: on_hand = 100, reserved = 0
+UPDATE erp.stock SET on_hand = 100
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+[A t=0.0] phase 1 (READ COMMITTED): read the stock level
+BEGIN;
+BEGIN
+SELECT s.on_hand AS a_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST' 
+[A] read on_hand = 100.000
+[A t=1.0] write back old - 10 and commit
+UPDATE erp.stock SET on_hand = 100.000 - 10
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+COMMIT;
+COMMIT
+[A t=3.0] result: 100 - 10 - 5 should be 85
+SELECT s.on_hand AS on_hand_after_phase_1
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST';
+ on_hand_after_phase_1 
+-----------------------
+                95.000
+(1 row)
+
+[A t=4.0] phase 2 (fix 1, SELECT ... FOR UPDATE): reset to 100, lock and read
+UPDATE erp.stock SET on_hand = 100
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+BEGIN;
+BEGIN
+SELECT s.on_hand AS a_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST'
+FOR UPDATE OF s 
+[A] read on_hand = 100.000 (row locked)
+[A t=5.5] write back old - 10 and commit (B is waiting for the row lock)
+UPDATE erp.stock SET on_hand = 100.000 - 10
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+COMMIT;
+COMMIT
+[A t=7.0] result after phase 2
+SELECT s.on_hand AS on_hand_after_phase_2
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST';
+ on_hand_after_phase_2 
+-----------------------
+                85.000
+(1 row)
+
+[A t=8.0] phase 3 (fix 2, atomic UPDATE ... WHERE): reset to 100, take 10
+UPDATE erp.stock SET on_hand = 100
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+BEGIN;
+BEGIN
+UPDATE erp.stock SET on_hand = on_hand - 10
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST')
+  AND on_hand - 10 >= reserved
+RETURNING on_hand;
+ on_hand 
+---------
+  90.000
+(1 row)
+
+UPDATE 1
+[A t=9.5] commit (B is waiting for the row lock)
+COMMIT;
+COMMIT
+[A t=11.0] try to take 95 more: only 85 left, the condition fails
+UPDATE erp.stock SET on_hand = on_hand - 95
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST')
+  AND on_hand - 95 >= reserved
+RETURNING on_hand;
+ on_hand 
+---------
+(0 rows)
+
+UPDATE 0
+SELECT s.on_hand AS on_hand_after_phase_3
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST';
+ on_hand_after_phase_3 
+-----------------------
+                85.000
+(1 row)
+
+[A cleanup] on_hand back to the ledger sum (BR6)
+UPDATE erp.stock s SET on_hand = (SELECT coalesce(sum(m.quantity), 0) FROM erp.stock_movement m
+                                  WHERE m.item_id = s.item_id AND m.warehouse_id = s.warehouse_id)
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST')
+RETURNING on_hand;
+ on_hand 
+---------
+ 112.000
+(1 row)
+
+UPDATE 1

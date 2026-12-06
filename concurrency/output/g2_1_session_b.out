@@ -1,0 +1,61 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_1 session B';
+SET
+[B t=0.5] phase 1 (READ COMMITTED): read the stock level
+BEGIN;
+BEGIN
+SELECT s.on_hand AS b_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST' 
+[B] read on_hand = 100.000
+[B t=2.0] write back old - 5 and commit (A has already committed 90)
+UPDATE erp.stock SET on_hand = 100.000 - 5
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+COMMIT;
+COMMIT
+[B t=4.5] phase 2: lock and read — waits until A commits
+BEGIN;
+BEGIN
+SELECT s.on_hand AS b_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST'
+FOR UPDATE OF s 
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:26.716176+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+       5.5
+(1 row)
+
+[B] read on_hand = 90.000 (after A committed: the new value)
+UPDATE erp.stock SET on_hand = 90.000 - 5
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+COMMIT;
+COMMIT
+[B t=8.5] phase 3: atomic UPDATE ... WHERE — waits until A commits, then re-checks the new row
+BEGIN;
+BEGIN
+UPDATE erp.stock SET on_hand = on_hand - 5
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST')
+  AND on_hand - 5 >= reserved
+RETURNING on_hand;
+ on_hand 
+---------
+  85.000
+(1 row)
+
+UPDATE 1
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:26.716176+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+       9.5
+(1 row)
+
+COMMIT;
+COMMIT

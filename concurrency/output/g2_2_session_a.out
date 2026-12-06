@@ -1,0 +1,46 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_2 session A';
+SET
+[A setup] P-CH-003 in IST: on_hand = 100, reserved = 0
+UPDATE erp.stock SET on_hand = 100
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+[A t=0.0] REPEATABLE READ: read the stock level
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT s.on_hand AS a_on_hand
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST' 
+[A] read on_hand = 100.000
+[A t=1.0] write back old - 10 (not committed yet)
+UPDATE erp.stock SET on_hand = 100.000 - 10
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 1
+[A t=2.5] commit (B is waiting for the row lock since t=1.5)
+COMMIT;
+COMMIT
+[A t=5.0] result: 100 - 10 - 5 = 85, nothing lost
+SELECT s.on_hand AS on_hand_after
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code = 'P-CH-003' AND w.code = 'IST';
+ on_hand_after 
+---------------
+        85.000
+(1 row)
+
+[A cleanup] on_hand back to the ledger sum (BR6)
+UPDATE erp.stock s SET on_hand = (SELECT coalesce(sum(m.quantity), 0) FROM erp.stock_movement m
+                                  WHERE m.item_id = s.item_id AND m.warehouse_id = s.warehouse_id)
+WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST')
+RETURNING on_hand;
+ on_hand 
+---------
+ 112.000
+(1 row)
+
+UPDATE 1
