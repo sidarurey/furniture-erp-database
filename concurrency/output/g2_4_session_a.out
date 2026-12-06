@@ -1,0 +1,212 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_4 session A';
+SET
+[A setup] two DRAFT orders of C-011, 12 x P-CH-004 each
+INSERT INTO erp.sales_order (order_no, customer_id, sales_rep_id, warehouse_id, order_date)
+SELECT v.no, c.customer_id, c.sales_rep_id, w.warehouse_id, current_date
+FROM (VALUES ('SO-2026-9701'), ('SO-2026-9702')) AS v(no)
+JOIN erp.customer c ON c.customer_no = 'C-011'
+JOIN erp.warehouse w ON w.code = 'IST';
+INSERT 0 2
+INSERT INTO erp.sales_order_line (order_id, line_no, product_id, quantity)
+SELECT o.order_id, 1, i.item_id, 12
+FROM erp.sales_order o JOIN erp.item i ON i.item_code = 'P-CH-004'
+WHERE o.order_no IN ('SO-2026-9701', 'SO-2026-9702');
+INSERT 0 2
+[A t=0.0] phase 1 (READ COMMITTED): check the credit of SO-2026-9701
+BEGIN ISOLATION LEVEL READ COMMITTED;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9701' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[A] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[A t=1.0] confirm SO-2026-9701 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9701';
+UPDATE 1
+COMMIT;
+COMMIT
+[A t=3.0] result of phase 1
+SELECT o.order_no, o.status FROM erp.sales_order o
+WHERE o.order_no IN ('SO-2026-9701', 'SO-2026-9702') ORDER BY 1;
+   order_no   |  status   
+--------------+-----------
+ SO-2026-9701 | CONFIRMED
+ SO-2026-9702 | CONFIRMED
+(2 rows)
+
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id)
+       + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+          FROM erp.sales_order o
+          WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS exposure,
+       CASE WHEN erp.customer_open_balance(c.customer_id)
+                 + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+                    FROM erp.sales_order o
+                    WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED'))
+                 <= c.credit_limit
+            THEN 'BR5 holds' ELSE 'BR5 BROKEN' END AS br5
+FROM erp.customer c WHERE c.customer_no = 'C-011';
+ credit_limit | exposure  |    br5     
+--------------+-----------+------------
+    700000.00 | 751326.00 | BR5 BROKEN
+(1 row)
+
+[A] lab reset: both orders back to DRAFT
+SET session_replication_role = replica;
+SET
+UPDATE erp.sales_order SET status = 'DRAFT', confirmed_at = NULL
+WHERE order_no IN ('SO-2026-9701', 'SO-2026-9702');
+UPDATE 2
+RESET session_replication_role;
+RESET
+[A t=5.0] phase 2 (REPEATABLE READ): check the credit of SO-2026-9701
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9701' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[A] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[A t=6.0] confirm SO-2026-9701 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9701';
+UPDATE 1
+COMMIT;
+COMMIT
+[A t=8.0] result of phase 2
+SELECT o.order_no, o.status FROM erp.sales_order o
+WHERE o.order_no IN ('SO-2026-9701', 'SO-2026-9702') ORDER BY 1;
+   order_no   |  status   
+--------------+-----------
+ SO-2026-9701 | CONFIRMED
+ SO-2026-9702 | CONFIRMED
+(2 rows)
+
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id)
+       + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+          FROM erp.sales_order o
+          WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS exposure,
+       CASE WHEN erp.customer_open_balance(c.customer_id)
+                 + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+                    FROM erp.sales_order o
+                    WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED'))
+                 <= c.credit_limit
+            THEN 'BR5 holds' ELSE 'BR5 BROKEN' END AS br5
+FROM erp.customer c WHERE c.customer_no = 'C-011';
+ credit_limit | exposure  |    br5     
+--------------+-----------+------------
+    700000.00 | 751326.00 | BR5 BROKEN
+(1 row)
+
+[A] lab reset: both orders back to DRAFT
+SET session_replication_role = replica;
+SET
+UPDATE erp.sales_order SET status = 'DRAFT', confirmed_at = NULL
+WHERE order_no IN ('SO-2026-9701', 'SO-2026-9702');
+UPDATE 2
+RESET session_replication_role;
+RESET
+[A t=10.0] phase 3 (SERIALIZABLE): check the credit of SO-2026-9701
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9701' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[A] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[A t=11.0] confirm SO-2026-9701 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9701';
+UPDATE 1
+COMMIT;
+COMMIT
+[A t=13.0] result of phase 3
+SELECT o.order_no, o.status FROM erp.sales_order o
+WHERE o.order_no IN ('SO-2026-9701', 'SO-2026-9702') ORDER BY 1;
+   order_no   |  status   
+--------------+-----------
+ SO-2026-9701 | CONFIRMED
+ SO-2026-9702 | DRAFT
+(2 rows)
+
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id)
+       + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+          FROM erp.sales_order o
+          WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS exposure,
+       CASE WHEN erp.customer_open_balance(c.customer_id)
+                 + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+                    FROM erp.sales_order o
+                    WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED'))
+                 <= c.credit_limit
+            THEN 'BR5 holds' ELSE 'BR5 BROKEN' END AS br5
+FROM erp.customer c WHERE c.customer_no = 'C-011';
+ credit_limit | exposure  |    br5    
+--------------+-----------+-----------
+    700000.00 | 551166.00 | BR5 holds
+(1 row)
+
+[A] lab reset: both orders back to DRAFT
+SET session_replication_role = replica;
+SET
+UPDATE erp.sales_order SET status = 'DRAFT', confirmed_at = NULL
+WHERE order_no IN ('SO-2026-9701', 'SO-2026-9702');
+UPDATE 2
+RESET session_replication_role;
+RESET
+[A t=15.0] phase 4: CALL erp.confirm_sales_order for SO-2026-9701 (commit at t=16.5)
+SELECT order_id AS a_order FROM erp.sales_order WHERE order_no = 'SO-2026-9701' 
+BEGIN;
+BEGIN
+CALL erp.confirm_sales_order(513);
+psql:g2_4_session_a.sql:204: NOTICE:  sales order SO-2026-9701 confirmed: 1 line(s) reserved in IST, total with VAT 200160.00
+CALL
+[A t=16.5] commit (B waits for the customer row lock since t=15.5)
+COMMIT;
+COMMIT
+[A t=18.0] result of phase 4
+SELECT o.order_no, o.status FROM erp.sales_order o
+WHERE o.order_no IN ('SO-2026-9701', 'SO-2026-9702') ORDER BY 1;
+   order_no   |  status   
+--------------+-----------
+ SO-2026-9701 | CONFIRMED
+ SO-2026-9702 | DRAFT
+(2 rows)
+
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id)
+       + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+          FROM erp.sales_order o
+          WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS exposure,
+       CASE WHEN erp.customer_open_balance(c.customer_id)
+                 + (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+                    FROM erp.sales_order o
+                    WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED'))
+                 <= c.credit_limit
+            THEN 'BR5 holds' ELSE 'BR5 BROKEN' END AS br5
+FROM erp.customer c WHERE c.customer_no = 'C-011';
+ credit_limit | exposure  |    br5    
+--------------+-----------+-----------
+    700000.00 | 551166.00 | BR5 holds
+(1 row)
+

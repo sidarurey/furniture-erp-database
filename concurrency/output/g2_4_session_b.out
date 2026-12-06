@@ -1,0 +1,76 @@
+Pager usage is off.
+SET search_path = erp, public;
+SET
+SET application_name = 'g2_4 session B';
+SET
+[B t=0.5] phase 1 (READ COMMITTED): check the credit of SO-2026-9702
+BEGIN ISOLATION LEVEL READ COMMITTED;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9702' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[B] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[B t=2.0] confirm SO-2026-9702 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9702';
+UPDATE 1
+COMMIT;
+COMMIT
+[B t=5.5] phase 2 (REPEATABLE READ): check the credit of SO-2026-9702
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9702' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[B] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[B t=7.0] confirm SO-2026-9702 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9702';
+UPDATE 1
+COMMIT;
+COMMIT
+[B t=10.5] phase 3 (SERIALIZABLE): check the credit of SO-2026-9702
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+BEGIN
+SELECT c.credit_limit,
+       erp.customer_open_balance(c.customer_id) AS open_balance,
+       (SELECT coalesce(sum(round(erp.order_total(o.order_id) * 1.2, 2)), 0)
+        FROM erp.sales_order o
+        WHERE o.customer_id = c.customer_id AND o.status IN ('CONFIRMED', 'SHIPPED')) AS confirmed,
+       round(erp.order_total(me.order_id) * 1.2, 2) AS this_order
+FROM erp.sales_order me JOIN erp.customer c ON c.customer_id = me.customer_id
+WHERE me.order_no = 'SO-2026-9702' 
+SELECT 351006.00 + 0 + 200160.00 AS exposure,
+       351006.00 + 0 + 200160.00 <= 700000.00 AS credit_ok 
+[B] open balance 351006.00 + confirmed orders 0 + this order 200160.00 = 551166.00 <= limit 700000.00 ? t
+[B t=12.0] confirm SO-2026-9702 and commit
+UPDATE erp.sales_order SET status = 'CONFIRMED' WHERE order_no = 'SO-2026-9702';
+psql:g2_4_session_b.sql:110: ERROR:  could not serialize access due to read/write dependencies among transactions
+DETAIL:  Reason code: Canceled on identification as a pivot, during write.
+HINT:  The transaction might succeed if retried.
+COMMIT;
+ROLLBACK
+[B t=15.5] phase 4: CALL erp.confirm_sales_order for SO-2026-9702 — waits for A
+SELECT order_id AS b_order FROM erp.sales_order WHERE order_no = 'SO-2026-9702' 
+CALL erp.confirm_sales_order(514);
+psql:g2_4_session_b.sql:120: ERROR:  credit limit of customer C-011 (Kızılay Öğrenci Yurtları A.Ş.) exceeded by order SO-2026-9702: open balance 351006.00 + confirmed orders 200160.00 + this order 200160.00 = 751326.00, credit limit 700000.00
+HINT:  BR5: amounts include 20 % VAT
+CONTEXT:  PL/pgSQL function confirm_sales_order(integer) line 56 at RAISE
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:05:01.277792+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+      16.5
+(1 row)
+
