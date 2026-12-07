@@ -1,0 +1,169 @@
+Pager usage is off.
+SET
+DROP PROCEDURE
+DROP FUNCTION
+DROP MATERIALIZED VIEW
+DROP TABLE
+SELECT 72
+CREATE INDEX
+COMMENT
+CREATE TABLE
+COMMENT
+INSERT 0 1
+CREATE FUNCTION
+COMMENT
+CREATE PROCEDURE
+COMMENT
+REVOKE
+REVOKE
+REVOKE
+GRANT
+GRANT
+GRANT
+GRANT
+== D1: the materialized view (first 12 rows)
+   month    | category | invoices | customers |  units  | net_sales  
+------------+----------+----------+-----------+---------+------------
+ 2026-01-01 | CHAIR    |       17 |        13 | 398.000 | 1119992.50
+ 2026-01-01 | TABLE    |       18 |        14 |  68.000 |  730550.00
+ 2026-01-01 | CABINET  |        9 |         8 |  27.000 |  252425.00
+ 2026-01-01 | SHELF    |        4 |         3 |  24.000 |   63757.50
+ 2026-01-01 | BED      |        5 |         3 |  13.000 |  297885.00
+ 2026-01-01 | SOFA     |        2 |         2 |   3.000 |   44660.00
+ 2026-02-01 | CHAIR    |       15 |        13 | 209.000 |  608797.50
+ 2026-02-01 | TABLE    |       18 |        15 |  68.000 |  724595.00
+ 2026-02-01 | CABINET  |        8 |         8 |  38.000 |  292980.00
+ 2026-02-01 | SHELF    |        3 |         3 |  16.000 |   51170.00
+ 2026-02-01 | BED      |        2 |         2 |   3.000 |   70555.00
+ 2026-02-01 | SOFA     |        1 |         1 |   2.000 |   73910.00
+(12 rows)
+
+== D2: it agrees with the live view: per month, the sum over categories = v_monthly_sales
+             consistency             
+-------------------------------------
+ PASS net sales equal in every month
+(1 row)
+
+== D3: cost — computing the result vs reading the stored rows
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate (actual rows=72 loops=1)
+   Group Key: ((date_trunc('month'::text, (inv.invoice_date)::timestamp with time zone))::date), p.category
+   Buffers: shared hit=90
+   ->  Sort (actual rows=1350 loops=1)
+         Sort Key: ((date_trunc('month'::text, (inv.invoice_date)::timestamp with time zone))::date), p.category, inv.invoice_id
+         Sort Method: quicksort  Memory: 122kB
+         Buffers: shared hit=90
+         ->  Hash Join (actual rows=1350 loops=1)
+               Hash Cond: (inv.order_id = o.order_id)
+               Buffers: shared hit=90
+               ->  Nested Loop (actual rows=1350 loops=1)
+                     Buffers: shared hit=77
+                     ->  Hash Join (actual rows=1350 loops=1)
+                           Hash Cond: (il.invoice_id = inv.invoice_id)
+                           Buffers: shared hit=29
+                           ->  Hash Join (actual rows=1350 loops=1)
+                                 Hash Cond: ((sol.order_id = il.order_id) AND (sol.line_no = il.order_line_no))
+                                 Buffers: shared hit=23
+                                 ->  Seq Scan on sales_order_line sol (actual rows=1526 loops=1)
+                                       Buffers: shared hit=12
+                                 ->  Hash (actual rows=1350 loops=1)
+                                       Buckets: 2048  Batches: 1  Memory Usage: 88kB
+                                       Buffers: shared hit=11
+                                       ->  Seq Scan on invoice_line il (actual rows=1350 loops=1)
+                                             Buffers: shared hit=11
+                           ->  Hash (actual rows=451 loops=1)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 28kB
+                                 Buffers: shared hit=6
+                                 ->  Seq Scan on invoice inv (actual rows=451 loops=1)
+                                       Buffers: shared hit=6
+                     ->  Memoize (actual rows=1 loops=1350)
+                           Cache Key: sol.product_id
+                           Cache Mode: logical
+                           Hits: 1326  Misses: 24  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                           Buffers: shared hit=48
+                           ->  Index Scan using product_pkey on product p (actual rows=1 loops=24)
+                                 Index Cond: (product_id = sol.product_id)
+                                 Buffers: shared hit=48
+               ->  Hash (actual rows=505 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 28kB
+                     Buffers: shared hit=13
+                     ->  Seq Scan on sales_order o (actual rows=505 loops=1)
+                           Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=39
+ Planning Time: 0.518 ms
+ Execution Time: 3.381 ms
+(47 rows)
+
+                      QUERY PLAN                       
+-------------------------------------------------------
+ Seq Scan on mv_monthly_sales (actual rows=72 loops=1)
+   Buffers: shared hit=1
+ Planning Time: 0.025 ms
+ Execution Time: 0.007 ms
+(4 rows)
+
+== D4: a new sale makes the view stale until the refresh (all inside BEGIN … ROLLBACK)
+BEGIN
+INSERT 0 1
+INSERT 0 1
+psql:bonus/b2_monthly_sales_mv.sql:176: NOTICE:  sales order SO-2026-9801 confirmed: 1 line(s) reserved in IST, total with VAT 10200.00
+CALL
+psql:bonus/b2_monthly_sales_mv.sql:177: NOTICE:  sales order SO-2026-9801 shipped from IST and invoiced as INV-2026-0452 (total 10200.00 incl. VAT)
+CALL
+   after the shipment: stale, and this month differs between the stored and the live figures
+ is_stale 
+----------
+ t
+(1 row)
+
+ stored_net_this_month | live_net_this_month 
+-----------------------+---------------------
+            4420100.00 |          4428600.00
+(1 row)
+
+CALL
+   after CALL erp.refresh_monthly_sales(): fresh, and the figures agree again
+ is_stale 
+----------
+ f
+(1 row)
+
+ stored_net_this_month | live_net_this_month 
+-----------------------+---------------------
+            4428600.00 |          4428600.00
+(1 row)
+
+      view_name       | refreshed_by | duration_ms | invoices_seen | last_invoice 
+----------------------+--------------+-------------+---------------+--------------
+ erp.mv_monthly_sales | sidarurey    |         0.0 |           451 |          451
+ erp.mv_monthly_sales | sidarurey    |         7.6 |           452 |          455
+(2 rows)
+
+ROLLBACK
+== D5: the locks a CONCURRENTLY refresh holds on the view: ExclusiveLock, which conflicts with
+   another refresh but not with the AccessShareLock of a SELECT, so readers are not blocked
+   (a plain REFRESH would hold AccessExclusiveLock and block every SELECT)
+BEGIN
+CALL
+       mode       | granted 
+------------------+---------
+ AccessShareLock  | t
+ RowExclusiveLock | t
+ ExclusiveLock    | t
+(3 rows)
+
+ROLLBACK
+== D6: privileges
+SET
+ rows_seen_by_accountant 
+-------------------------
+                      72
+(1 row)
+
+RESET
+SET
+psql:bonus/b2_monthly_sales_mv.sql:209: ERROR:  permission denied for materialized view mv_monthly_sales
+psql:bonus/b2_monthly_sales_mv.sql:210: ERROR:  permission denied for procedure refresh_monthly_sales
+RESET
