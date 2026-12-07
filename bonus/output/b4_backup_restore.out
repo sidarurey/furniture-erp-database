@@ -1,0 +1,37 @@
+== 1. pg_dump -Fc cmpe351_build
+   dump file: 276K in 1s
+   contents (pg_restore --list), objects by kind:
+       87 ACL erp
+       49 CONSTRAINT erp
+       35 FK CONSTRAINT
+       29 COMMENT erp
+       24 TABLE erp
+       24 TABLE DATA
+       16 SEQUENCE erp
+       16 SEQUENCE SET
+       16 FUNCTION erp
+       12 TRIGGER erp
+       12 INDEX erp
+       10 TYPE erp
+== 2. restore into a new database cmpe351_build_restored
+   restored in 0s
+== 3. compare the fingerprints of cmpe351_build and cmpe351_build_restored
+   lines compared: 322
+     acl        47
+     constraint 129
+     function   21
+     index      61
+     policy     4
+     sequence   16
+     table      25
+     trigger    12
+     view       7
+   tables with data (rows):
+     25 tables, 10716 rows in total
+   PASS the restored database is identical (data, sequences, code, constraints, indexes, policies, grants)
+== 3b. control: the comparison does catch a difference
+   (one warehouse name changed in cmpe351_build_restored inside a transaction that is rolled back)
+   PASS detected, the differing line:
+     > table | erp.warehouse | 3 rows, md5 65bf409799e0f421d828c7278450798b
+== 4. business-rule tests on the restored copy
+   45 PASS, 0 FAIL
