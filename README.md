@@ -73,6 +73,23 @@ lab copy (`cmpe351_conc`, rebuilt for every experiment):
 concurrency/run.sh all      # or 1, 2, 3, 4; real output goes to concurrency/output/
 ```
 
+### Bonuses (not part of `build.sh`, run on a built database)
+
+Every bonus is a separate script, so none of them can break the build.
+Their real output is saved in [`bonus/output/`](bonus/output/).
+
+```bash
+# partition the large table by month (best on the perf database; it is converted in place)
+psql -X -v ON_ERROR_STOP=1 -d cmpe351_perf -f bonus/b1_partitioning.sql
+# monthly sales materialized view + refresh strategy, then the window analysis on it
+psql -X -v ON_ERROR_STOP=1 -d cmpe351 -f bonus/b2_monthly_sales_mv.sql
+psql -X -v ON_ERROR_STOP=1 -d cmpe351 -f bonus/b3_window_analytics.sql
+# pg_dump / pg_restore round trip into cmpe351_restored, compared object by object
+bonus/b4_backup_restore.sh cmpe351
+# the client program (C + libpq), run as the demo logins on a copy of the database
+bonus/client/demo.sh cmpe351
+```
+
 ## Milestone 2 (tag `m2`)
 
 | Deliverable | File |
@@ -98,7 +115,13 @@ concurrency/run.sh all      # or 1, 2, 3, 4; real output goes to concurrency/out
 | Performance data: 300,000 extra rows in the stock ledger | [`perf/generate_perf_data.sql`](perf/generate_perf_data.sql) |
 | Indexes (composite, FK, partial, expression) and EXPLAIN (ANALYZE, BUFFERS) before/after | [`sql/07_indexes.sql`](sql/07_indexes.sql), [`perf/explain_results.txt`](perf/explain_results.txt) |
 | Concurrency: lost update, repeatable read, deadlock, write skew (two sessions each) | [`concurrency/`](concurrency/), real output in [`concurrency/output/`](concurrency/output/) |
-| Other bonuses, report, video | coming next |
+| Bonus: concurrency fix of G2.3 committed by both sessions and checked by a query (issue #4) | [`concurrency/g2_3_session_a.sql`](concurrency/g2_3_session_a.sql) |
+| Bonus: the stock ledger partitioned by month in place, EXPLAIN with partition pruning (static, runtime, a case without pruning); tests pass on it | [`bonus/b1_partitioning.sql`](bonus/b1_partitioning.sql), [output](bonus/output/b1_partitioning.out) |
+| Bonus (S1): monthly sales materialized view, refresh strategy (nightly + on demand, CONCURRENTLY, staleness check, refresh log) | [`bonus/b2_monthly_sales_mv.sql`](bonus/b2_monthly_sales_mv.sql), [output](bonus/output/b2_monthly_sales_mv.out) |
+| Bonus (S1): month-over-month growth and 3-month moving average (window functions) | [`bonus/b3_window_analytics.sql`](bonus/b3_window_analytics.sql), [output](bonus/output/b3_window_analytics.out) |
+| Bonus: pg_dump / pg_restore round trip, restored copy identical (data, code, policies, grants) | [`bonus/b4_backup_restore.sh`](bonus/b4_backup_restore.sh), [`bonus/b4_fingerprint.sql`](bonus/b4_fingerprint.sql), [output](bonus/output/b4_backup_restore.out) |
+| Bonus: client program calling the procedures with parameterized queries, SQL injection note | [`bonus/client/erp_client.c`](bonus/client/erp_client.c), [output](bonus/output/client_demo.out) |
+| ER diagram (final), report, video | coming next |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)
