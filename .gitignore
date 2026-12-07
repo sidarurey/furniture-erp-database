@@ -9,3 +9,6 @@
 *.log
 out/
 __pycache__/
+
+# compiled client (bonus/client/demo.sh builds it)
+bonus/client/erp_client

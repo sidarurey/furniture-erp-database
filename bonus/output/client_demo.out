@@ -1,0 +1,147 @@
+
+---- 1. sales clerk mert.kaya lists the orders of his customer C-003
+$ PGUSER=mert.kaya erp_client orders C-003
+connected to cmpe351_build_client_demo as mert.kaya
+order_no | order_date | status | total_amount
+SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
+SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
+SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
+SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
+SO-2026-0202 | 2026-06-16 | INVOICED | 87705.00
+SO-2026-0166 | 2026-06-02 | INVOICED | 57600.00
+SO-2026-0112 | 2026-04-24 | INVOICED | 63675.00
+SO-2026-0105 | 2026-04-16 | INVOICED | 135000.00
+SO-2026-0097 | 2026-04-13 | INVOICED | 83340.00
+SO-2026-0063 | 2026-03-13 | INVOICED | 102915.00
+(10 rows)
+(exit 0)
+
+---- 2. he creates a draft order (both INSERTs in one transaction) and confirms it: CALL erp.confirm_sales_order($1)
+$ PGUSER=mert.kaya erp_client new-order SO-2026-9901 C-003 IST P-CH-001 2
+connected to cmpe351_build_client_demo as mert.kaya
+draft order SO-2026-9901 created for C-003: 2 x P-CH-001 from IST
+order_no | order_date | status | total_amount
+SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
+SO-2026-9901 | 2026-12-07 | DRAFT | 8500.00
+SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
+SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
+SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
+SO-2026-0202 | 2026-06-16 | INVOICED | 87705.00
+SO-2026-0166 | 2026-06-02 | INVOICED | 57600.00
+SO-2026-0112 | 2026-04-24 | INVOICED | 63675.00
+SO-2026-0105 | 2026-04-16 | INVOICED | 135000.00
+SO-2026-0097 | 2026-04-13 | INVOICED | 83340.00
+(10 rows)
+(exit 0)
+$ PGUSER=mert.kaya erp_client confirm SO-2026-9901
+connected to cmpe351_build_client_demo as mert.kaya
+NOTICE: sales order SO-2026-9901 confirmed: 1 line(s) reserved in IST, total with VAT 10200.00
+order_no | status | total_amount | confirmed_at | shipped_at
+SO-2026-9901 | CONFIRMED | 8500.00 | 2026-12-07 14:45:31.851118+03 | NULL
+(1 row)
+(exit 0)
+
+---- 3. the procedures' own checks reach the client with SQLSTATE and message
+   40 chairs: within the credit limit, but more than IST has available (BR2)
+$ PGUSER=mert.kaya erp_client new-order SO-2026-9902 C-003 IST P-CH-001 40
+connected to cmpe351_build_client_demo as mert.kaya
+draft order SO-2026-9902 created for C-003: 40 x P-CH-001 from IST
+order_no | order_date | status | total_amount
+SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
+SO-2026-9902 | 2026-12-07 | DRAFT | 170000.00
+SO-2026-9901 | 2026-12-07 | CONFIRMED | 8500.00
+SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
+SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
+SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
+SO-2026-0202 | 2026-06-16 | INVOICED | 87705.00
+SO-2026-0166 | 2026-06-02 | INVOICED | 57600.00
+SO-2026-0112 | 2026-04-24 | INVOICED | 63675.00
+SO-2026-0105 | 2026-04-16 | INVOICED | 135000.00
+(10 rows)
+(exit 0)
+$ PGUSER=mert.kaya erp_client confirm SO-2026-9902
+connected to cmpe351_build_client_demo as mert.kaya
+ERROR [23514]: sales order SO-2026-9902 cannot be confirmed: insufficient stock for product P-CH-001 in IST: need 40, available 32
+  HINT:   BR2: no line was reserved; the order stays DRAFT
+(exit 1)
+   9,999 chairs: over the customer's credit limit (BR5)
+$ PGUSER=mert.kaya erp_client new-order SO-2026-9904 C-003 IST P-CH-001 9999
+connected to cmpe351_build_client_demo as mert.kaya
+draft order SO-2026-9904 created for C-003: 9999 x P-CH-001 from IST
+order_no | order_date | status | total_amount
+SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
+SO-2026-9904 | 2026-12-07 | DRAFT | 42495750.00
+SO-2026-9902 | 2026-12-07 | DRAFT | 170000.00
+SO-2026-9901 | 2026-12-07 | CONFIRMED | 8500.00
+SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
+SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
+SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
+SO-2026-0202 | 2026-06-16 | INVOICED | 87705.00
+SO-2026-0166 | 2026-06-02 | INVOICED | 57600.00
+SO-2026-0112 | 2026-04-24 | INVOICED | 63675.00
+(10 rows)
+(exit 0)
+$ PGUSER=mert.kaya erp_client confirm SO-2026-9904
+connected to cmpe351_build_client_demo as mert.kaya
+ERROR [23514]: credit limit of customer C-003 (Nişantaşı Ofis Çözümleri Ltd. Şti.) exceeded by order SO-2026-9904: open balance 122364.00 + confirmed orders 10200.00 + this order 50994900.00 = 51127464.00, credit limit 600000.00
+  HINT:   BR5: amounts include 20 % VAT
+(exit 1)
+
+---- 4. C-002 is not his customer: row-level security refuses the order, the transaction is rolled back
+$ PGUSER=mert.kaya erp_client new-order SO-2026-9903 C-002 IST P-CH-001 1
+connected to cmpe351_build_client_demo as mert.kaya
+ERROR [42501]: new row violates row-level security policy for table "sales_order"
+rolled back: no order was created
+(exit 1)
+
+---- 5. shipping is not a sales clerk's job: no EXECUTE on erp.ship_sales_order
+$ PGUSER=mert.kaya erp_client ship SO-2026-9901
+connected to cmpe351_build_client_demo as mert.kaya
+ERROR [42501]: permission denied for procedure ship_sales_order
+(exit 1)
+
+---- 6. warehouse clerk emre.kurt ships it: CALL erp.ship_sales_order($1) books the ISSUE and the invoice
+$ PGUSER=emre.kurt erp_client ship SO-2026-9901
+connected to cmpe351_build_client_demo as emre.kurt
+NOTICE: sales order SO-2026-9901 shipped from IST and invoiced as INV-2026-0452 (total 10200.00 incl. VAT)
+order_no | status | total_amount | confirmed_at | shipped_at
+SO-2026-9901 | INVOICED | 8500.00 | 2026-12-07 14:45:31.851118+03 | 2026-12-07 14:45:31.989902+03
+(1 row)
+(exit 0)
+
+---- 7. a receipt larger than the open quantity of the purchase-order line (BR8): CALL erp.receive_purchase_order_line($1, $2)
+$ PGUSER=emre.kurt erp_client receive 201 1000
+connected to cmpe351_build_client_demo as emre.kurt
+ERROR [23514]: receipt of 1000 for PO-2026-0119 line 1 (material M-013) exceeds the order: ordered 260, already received 194.137, open 65.863
+  HINT:   BR8
+(exit 1)
+
+---- 8. SQL injection: the same input, as a parameter and glued into the SQL text
+$ PGUSER=mert.kaya erp_client injection-demo "C-003' OR '1'='1"
+connected to cmpe351_build_client_demo as mert.kaya
+input: C-003' OR '1'='1
+
+1. PARAMETERIZED (what every command of this program does)
+   SQL text : SELECT customer_no, name, city FROM erp.customer WHERE customer_no = $1
+   $1       : C-003' OR '1'='1
+customer_no | name | city
+(0 rows)
+
+2. UNSAFE string concatenation (shown for comparison only)
+   SQL text : SELECT customer_no, name, city FROM erp.customer WHERE customer_no = 'C-003' OR '1'='1'
+   returned 67 rows, e.g. C-001 Kadıköy Kahve Evi Ltd. Şti.
+(exit 0)
+$ PGUSER=mert.kaya erp_client injection-demo "x'; DROP TABLE erp.customer; --"
+connected to cmpe351_build_client_demo as mert.kaya
+input: x'; DROP TABLE erp.customer; --
+
+1. PARAMETERIZED (what every command of this program does)
+   SQL text : SELECT customer_no, name, city FROM erp.customer WHERE customer_no = $1
+   $1       : x'; DROP TABLE erp.customer; --
+customer_no | name | city
+(0 rows)
+
+2. UNSAFE string concatenation (shown for comparison only)
+   SQL text : SELECT customer_no, name, city FROM erp.customer WHERE customer_no = 'x'; DROP TABLE erp.customer; --'
+   NOT RUN: the input contains ';' and would run a second statement through PQexec.
+(exit 0)
