@@ -1,0 +1,262 @@
+Pager usage is off.
+SET
+DO
+== before: one ordinary table
+ rows_before | size  
+-------------+-------
+      304469 | 75 MB
+(1 row)
+
+Timing is on.
+BEGIN
+Time: 0.040 ms
+LOCK TABLE
+Time: 0.078 ms
+SELECT 5
+Time: 3.757 ms
+SELECT 2
+Time: 0.929 ms
+SELECT 10
+Time: 3.401 ms
+SELECT 1
+Time: 19.791 ms
+CREATE TABLE
+Time: 1.864 ms
+DO
+Time: 18.845 ms
+CREATE TABLE
+Time: 1.839 ms
+INSERT 0 304469
+Time: 956.071 ms
+DROP TABLE
+Time: 2.761 ms
+ALTER TABLE
+Time: 0.156 ms
+ALTER SEQUENCE
+Time: 0.189 ms
+ setval 
+--------
+ 304496
+(1 row)
+
+Time: 0.205 ms
+ALTER TABLE
+Time: 287.264 ms
+DO
+Time: 584.531 ms
+CREATE INDEX
+Time: 24.101 ms
+CREATE INDEX
+Time: 254.144 ms
+DO
+Time: 2.781 ms
+CREATE FUNCTION
+Time: 0.348 ms
+REVOKE
+Time: 0.057 ms
+CREATE TRIGGER
+Time: 0.733 ms
+DO
+Time: 0.860 ms
+COMMENT
+Time: 0.102 ms
+psql:bonus/b1_partitioning.sql:252: NOTICE:  PASS: 304469 rows copied, total quantity unchanged, stock = SUM(ledger) for every stock row
+DO
+Time: 53.910 ms
+COMMIT
+Time: 3.775 ms
+Timing is off.
+ANALYZE
+== after: partitioned table, rows per partition
+ parent_kind | partitions 
+-------------+------------
+ p           |         16
+(1 row)
+
+       partition        | rows  |     first_movement     |     last_movement      
+------------------------+-------+------------------------+------------------------
+ stock_movement_2026_01 | 25210 | 2026-01-01 08:00:00+03 | 2026-01-31 20:59:00+03
+ stock_movement_2026_02 | 23467 | 2026-02-01 08:02:00+03 | 2026-02-28 20:58:00+03
+ stock_movement_2026_03 | 25254 | 2026-03-01 08:01:00+03 | 2026-03-31 20:56:00+03
+ stock_movement_2026_04 | 24665 | 2026-04-01 08:05:00+03 | 2026-04-30 20:59:00+03
+ stock_movement_2026_05 | 25590 | 2026-05-01 08:01:00+03 | 2026-05-31 20:59:00+03
+ stock_movement_2026_06 | 25703 | 2026-06-01 08:02:00+03 | 2026-06-30 20:53:00+03
+ stock_movement_2026_07 | 26198 | 2026-07-01 08:05:00+03 | 2026-07-31 20:44:00+03
+ stock_movement_2026_08 | 25950 | 2026-08-01 08:01:00+03 | 2026-08-31 20:59:00+03
+ stock_movement_2026_09 | 25765 | 2026-09-01 08:02:00+03 | 2026-09-30 20:58:00+03
+ stock_movement_2026_10 | 26639 | 2026-10-01 08:00:00+03 | 2026-10-31 20:58:00+03
+ stock_movement_2026_11 | 25050 | 2026-11-01 08:00:00+03 | 2026-11-30 20:57:00+03
+ stock_movement_2026_12 | 24978 | 2026-12-01 08:07:00+03 | 2026-12-31 10:24:00+03
+(12 rows)
+
+== P1: no condition on moved_at: every partition is scanned
+                                         QUERY PLAN                                          
+---------------------------------------------------------------------------------------------
+ Finalize GroupAggregate
+   Group Key: stock_movement.movement_type
+   ->  Gather Merge
+         Workers Planned: 2
+         ->  Sort
+               Sort Key: stock_movement.movement_type
+               ->  Partial HashAggregate
+                     Group Key: stock_movement.movement_type
+                     ->  Parallel Append
+                           ->  Seq Scan on stock_movement_2027_01 stock_movement_13
+                           ->  Seq Scan on stock_movement_2027_02 stock_movement_14
+                           ->  Seq Scan on stock_movement_2027_03 stock_movement_15
+                           ->  Seq Scan on stock_movement_default stock_movement_16
+                           ->  Parallel Seq Scan on stock_movement_2026_10 stock_movement_10
+                           ->  Parallel Seq Scan on stock_movement_2026_07 stock_movement_7
+                           ->  Parallel Seq Scan on stock_movement_2026_08 stock_movement_8
+                           ->  Parallel Seq Scan on stock_movement_2026_09 stock_movement_9
+                           ->  Parallel Seq Scan on stock_movement_2026_06 stock_movement_6
+                           ->  Parallel Seq Scan on stock_movement_2026_05 stock_movement_5
+                           ->  Parallel Seq Scan on stock_movement_2026_03 stock_movement_3
+                           ->  Parallel Seq Scan on stock_movement_2026_01 stock_movement_1
+                           ->  Parallel Seq Scan on stock_movement_2026_11 stock_movement_11
+                           ->  Parallel Seq Scan on stock_movement_2026_12 stock_movement_12
+                           ->  Parallel Seq Scan on stock_movement_2026_04 stock_movement_4
+                           ->  Parallel Seq Scan on stock_movement_2026_02 stock_movement_2
+(25 rows)
+
+== P2: one month (static pruning at plan time): only stock_movement_2026_06 is scanned
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate (actual rows=7 loops=1)
+   Group Key: stock_movement.movement_type
+   Batches: 1  Memory Usage: 24kB
+   Buffers: shared hit=394
+   ->  Seq Scan on stock_movement_2026_06 stock_movement (actual rows=25703 loops=1)
+         Filter: ((moved_at >= '2026-06-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+         Buffers: shared hit=394
+ Planning:
+   Buffers: shared hit=38
+ Planning Time: 0.094 ms
+ Execution Time: 3.048 ms
+(11 rows)
+
+== P3: Q19-style history of one item in one warehouse for one quarter: 3 of 16 partitions,
+        each read through its own copy of the composite index sm_item_wh_time_idx
+                                                                                                    QUERY PLAN                                                                                                     
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual rows=16 loops=1)
+   Sort Key: m.moved_at
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=15 read=7
+   InitPlan 1 (returns $0)
+     ->  Seq Scan on item (actual rows=1 loops=1)
+           Filter: ((item_code)::text = 'M-002'::text)
+           Rows Removed by Filter: 83
+           Buffers: shared hit=1
+   InitPlan 2 (returns $1)
+     ->  Seq Scan on warehouse (actual rows=1 loops=1)
+           Filter: (code = 'IST'::bpchar)
+           Rows Removed by Filter: 2
+           Buffers: shared hit=1
+   ->  Append (actual rows=16 loops=1)
+         Buffers: shared hit=15 read=7
+         ->  Bitmap Heap Scan on stock_movement_2026_04 m_1 (actual rows=5 loops=1)
+               Recheck Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+               Heap Blocks: exact=4
+               Buffers: shared hit=6 read=3
+               ->  Bitmap Index Scan on stock_movement_2026_04_item_id_warehouse_id_moved_at_idx (actual rows=5 loops=1)
+                     Index Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+                     Buffers: shared hit=2 read=3
+         ->  Bitmap Heap Scan on stock_movement_2026_05 m_2 (actual rows=5 loops=1)
+               Recheck Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+               Heap Blocks: exact=4
+               Buffers: shared hit=4 read=2
+               ->  Bitmap Index Scan on stock_movement_2026_05_item_id_warehouse_id_moved_at_idx (actual rows=5 loops=1)
+                     Index Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+                     Buffers: shared read=2
+         ->  Bitmap Heap Scan on stock_movement_2026_06 m_3 (actual rows=6 loops=1)
+               Recheck Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+               Heap Blocks: exact=5
+               Buffers: shared hit=5 read=2
+               ->  Bitmap Index Scan on stock_movement_2026_06_item_id_warehouse_id_moved_at_idx (actual rows=6 loops=1)
+                     Index Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
+                     Buffers: shared read=2
+ Planning:
+   Buffers: shared hit=137 read=7
+ Planning Time: 0.460 ms
+ Execution Time: 0.052 ms
+(41 rows)
+
+== P4: the period is a parameter (prepared statement, generic plan): pruning at execution time,
+        shown as "Subplans Removed"
+SET
+PREPARE
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual rows=1 loops=1)
+   ->  Gather (actual rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         ->  Partial Aggregate (actual rows=1 loops=3)
+               ->  Parallel Append (actual rows=8350 loops=3)
+                     Subplans Removed: 15
+                     ->  Parallel Seq Scan on stock_movement_2026_11 stock_movement_1 (actual rows=25050 loops=1)
+                           Filter: ((moved_at >= $1) AND (moved_at < $2))
+ Planning Time: 0.735 ms
+ Execution Time: 3.158 ms
+(11 rows)
+
+DEALLOCATE
+RESET
+== P5: a condition on an expression of moved_at is NOT pruned: the planner cannot map
+        date_trunc(...) back to the partition bounds, so all 16 partitions are scanned.
+        Write period filters as a range on moved_at itself (as P2 does).
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate
+   ->  Gather
+         Workers Planned: 2
+         ->  Partial Aggregate
+               ->  Parallel Append
+                     ->  Seq Scan on stock_movement_2027_01 stock_movement_13
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Seq Scan on stock_movement_2027_02 stock_movement_14
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Seq Scan on stock_movement_2027_03 stock_movement_15
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Seq Scan on stock_movement_default stock_movement_16
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_10 stock_movement_10
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_07 stock_movement_7
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_08 stock_movement_8
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_09 stock_movement_9
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_06 stock_movement_6
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_05 stock_movement_5
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_03 stock_movement_3
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_01 stock_movement_1
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_11 stock_movement_11
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_12 stock_movement_12
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_04 stock_movement_4
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+                     ->  Parallel Seq Scan on stock_movement_2026_02 stock_movement_2
+                           Filter: (date_trunc('month'::text, (moved_at AT TIME ZONE 'Europe/Istanbul'::text)) = '2026-06-01 00:00:00'::timestamp without time zone)
+(37 rows)
+
+== R1: the replacement for UNIQUE (receipt_id) refuses a second movement for a receipt
+psql:bonus/b1_partitioning.sql:331: NOTICE:  PASS (refused): goods receipt 1 already has its stock movement (one movement per receipt)
+DO
+== R2: the append-only trigger still refuses UPDATE on the partitioned ledger
+psql:bonus/b1_partitioning.sql:341: NOTICE:  PASS (refused): stock movement 1 cannot be updated: the ledger is append-only, book an ADJUSTMENT instead
+DO
+== R3: the ledger trigger still keeps stock = ledger (BR1 refuses an issue below zero)
+psql:bonus/b1_partitioning.sql:355: NOTICE:  PASS (refused): insufficient stock for P-CH-001 in IST: need 38, available 34
+DO
+
+== afterwards, on the same partitioned database (2026-12-07):
+   psql -d cmpe351_part -f sql/20_tests.sql           → 45 PASS, 0 FAIL
+   psql -d cmpe351_part -f sql/21_security_tests.sql  → 31 PASS, 0 FAIL
