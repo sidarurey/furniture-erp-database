@@ -295,16 +295,25 @@ END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- auditor: reads everything, changes nothing
+-- auditor: reads everything except salaries (BR12), changes nothing
 -- ---------------------------------------------------------------------
 SET ROLE auditor;
 DO $$
-DECLARE n_audit integer; v_sal numeric; n_orders integer;
+DECLARE n_audit integer; n_salary_rows integer; n_emp integer; n_orders integer;
 BEGIN
-    SELECT count(*) INTO n_audit FROM erp.audit_log;
-    SELECT sum(salary) INTO v_sal FROM erp.employee;
+    SELECT count(*), count(*) FILTER (WHERE column_name = 'salary') INTO n_audit, n_salary_rows FROM erp.audit_log;
+    SELECT count(*) INTO n_emp FROM erp.employee WHERE job_title IS NOT NULL;
     SELECT count(*) INTO n_orders FROM erp.sales_order;
-    RAISE NOTICE 'PASS auditor allowed: reads audit_log (% rows), salaries (total %) and all % orders', n_audit, v_sal, n_orders;
+    IF n_salary_rows <> 0 THEN
+        RAISE EXCEPTION 'FAIL auditor: sees % salary rows of the audit log', n_salary_rows;
+    END IF;
+    RAISE NOTICE 'PASS auditor allowed: reads audit_log (% rows, 0 salary rows), % employees without salary and all % orders', n_audit, n_emp, n_orders;
+    BEGIN
+        PERFORM sum(salary) FROM erp.employee;
+        RAISE EXCEPTION 'FAIL auditor: read salaries';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'PASS auditor denied: salary (BR12): %', SQLERRM;
+    END;
     BEGIN
         UPDATE erp.customer SET credit_limit = 0 WHERE customer_no = 'C-001';
         RAISE EXCEPTION 'FAIL auditor: changed a customer';

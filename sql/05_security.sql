@@ -17,8 +17,8 @@
 --                       orders through complete_work_order
 --   accountant          invoices and payments, customer credit terms
 --   hr_officer          employees and their salaries (BR12)
---   auditor             reads everything, the audit log included, and
---                       changes nothing
+--   auditor             reads everything (the audit log included) except
+--                       salaries (BR12), and changes nothing
 --
 -- Balance tables. erp.stock (on hand, reserved) and the status / total of
 -- erp.sales_order are changed only by the triggers and the SECURITY DEFINER
@@ -95,10 +95,16 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA erp TO erp_admin;
 GRANT EXECUTE ON ALL ROUTINES IN SCHEMA erp TO erp_admin;
 
 -- ---------------------------------------------------------------------
--- auditor: reads every table and view, the audit log and the salaries
--- included; no INSERT, UPDATE, DELETE and no procedure
+-- auditor: reads every table and view and the audit log; no INSERT,
+-- UPDATE, DELETE and no procedure. Salaries are the one exception: S1 opens
+-- them only to hr_officer and erp_admin (BR12), so the auditor gets every
+-- column of employee except salary, and the salary rows of the audit log
+-- are hidden from it by row-level security (see the end of this file).
 -- ---------------------------------------------------------------------
 GRANT SELECT ON ALL TABLES IN SCHEMA erp TO auditor;
+REVOKE SELECT ON erp.employee FROM auditor;
+GRANT SELECT (employee_id, employee_no, first_name, last_name, email, phone, department_id,
+              manager_id, job_title, hire_date, is_active) ON erp.employee TO auditor;
 GRANT EXECUTE ON FUNCTION erp.material_requirements(integer, numeric),
                           erp.order_total(integer),
                           erp.customer_open_balance(integer),
@@ -234,3 +240,20 @@ CREATE POLICY sol_own_orders ON erp.sales_order_line
 CREATE POLICY sol_all_rows ON erp.sales_order_line
     FOR ALL TO erp_admin, warehouse_clerk, production_planner, accountant, auditor
     USING (true) WITH CHECK (true);
+
+-- ---------------------------------------------------------------------
+-- BR12 in the audit log: a salary change is written to audit_log with the
+-- old and the new salary (BR11), so reading the audit log would reveal
+-- salaries. RLS hides those rows from the auditor; erp_admin and
+-- hr_officer (the roles that write audit rows through the trigger, which
+-- runs as the user) see and insert all rows.
+-- ---------------------------------------------------------------------
+ALTER TABLE erp.audit_log ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY audit_all_rows ON erp.audit_log
+    FOR ALL TO erp_admin, hr_officer
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY audit_no_salary ON erp.audit_log
+    FOR SELECT TO auditor
+    USING (NOT (table_name = 'employee' AND column_name = 'salary'));
