@@ -17,7 +17,7 @@ WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
 UPDATE 1
 ROLLBACK;
 ROLLBACK
-SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:50.403157+03'::timestamptz)::numeric, 1) AS t_seconds;
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
  t_seconds 
 -----------
        2.1
@@ -33,11 +33,11 @@ ORDER BY s.item_id
 FOR UPDATE OF s;
  item_code | reserved 
 -----------+----------
- P-CH-002  |    0.000
- P-CH-003  |    0.000
+ P-CH-002  |    1.000
+ P-CH-003  |    1.000
 (2 rows)
 
-SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:50.403157+03'::timestamptz)::numeric, 1) AS t_seconds;
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
  t_seconds 
 -----------
        6.5
@@ -51,6 +51,12 @@ UPDATE erp.stock SET reserved = reserved + 1
 WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
   AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
 UPDATE 1
-[B] done, roll back
-ROLLBACK;
-ROLLBACK
+[B t=7] done, commit
+COMMIT;
+COMMIT
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+       7.0
+(1 row)
+

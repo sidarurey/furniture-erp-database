@@ -14,19 +14,25 @@ UPDATE 1
 UPDATE erp.stock SET reserved = reserved + 1
 WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-002')
   AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
-psql:g2_3_session_a.sql:39: ERROR:  deadlock detected
-DETAIL:  Process 78137 waits for ShareLock on transaction 175735; blocked by process 78138.
-Process 78138 waits for ShareLock on transaction 175734; blocked by process 78137.
+psql:g2_3_session_a.sql:43: ERROR:  deadlock detected
+DETAIL:  Process 90485 waits for ShareLock on transaction 176441; blocked by process 90486.
+Process 90486 waits for ShareLock on transaction 176439; blocked by process 90485.
 HINT:  See server log for query details.
 CONTEXT:  while updating tuple (29,112) in relation "stock"
 ROLLBACK;
 ROLLBACK
-SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:50.403157+03'::timestamptz)::numeric, 1) AS t_seconds;
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
  t_seconds 
 -----------
        2.1
 (1 row)
 
+[A t=4] phase 2 start values (committed state before both transactions)
+SELECT max(s.reserved) FILTER (WHERE i.item_code = 'P-CH-002') AS start_002,
+       max(s.reserved) FILTER (WHERE i.item_code = 'P-CH-003') AS start_003
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code IN ('P-CH-002', 'P-CH-003') AND w.code = 'IST' 
+start reserved: P-CH-002 = 0.000 , P-CH-003 = 0.000
 [A t=5] phase 2: lock both products in item_id order, then reserve
 BEGIN;
 BEGIN
@@ -41,7 +47,7 @@ FOR UPDATE OF s;
  P-CH-003  |    0.000
 (2 rows)
 
-SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-06 08:04:50.403157+03'::timestamptz)::numeric, 1) AS t_seconds;
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
  t_seconds 
 -----------
        5.0
@@ -55,6 +61,33 @@ UPDATE erp.stock SET reserved = reserved + 1
 WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-002')
   AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
 UPDATE 1
-[A] done, roll back
-ROLLBACK;
-ROLLBACK
+[A t=6.5] done, commit
+COMMIT;
+COMMIT
+SELECT round(extract(epoch FROM clock_timestamp() - '2026-12-07 14:36:05.008621+03'::timestamptz)::numeric, 1) AS t_seconds;
+ t_seconds 
+-----------
+       6.5
+(1 row)
+
+[A t=8] check: both transactions committed, final = start + 2 for each product
+SELECT i.item_code,
+       CASE i.item_code WHEN 'P-CH-002' THEN 0.000 ELSE 0.000 END AS start_reserved,
+       2 AS changes_a_plus_b,
+       s.reserved AS final_reserved,
+       CASE WHEN s.reserved = CASE i.item_code WHEN 'P-CH-002' THEN 0.000 ELSE 0.000 END + 2
+            THEN 'PASS' ELSE 'FAIL' END AS result
+FROM erp.stock s JOIN erp.item i USING (item_id) JOIN erp.warehouse w USING (warehouse_id)
+WHERE i.item_code IN ('P-CH-002', 'P-CH-003') AND w.code = 'IST'
+ORDER BY s.item_id;
+ item_code | start_reserved | changes_a_plus_b | final_reserved | result 
+-----------+----------------+------------------+----------------+--------
+ P-CH-002  |          0.000 |                2 |          2.000 | PASS
+ P-CH-003  |          0.000 |                2 |          2.000 | PASS
+(2 rows)
+
+[A] cleanup: give the two test reservations back
+UPDATE erp.stock SET reserved = reserved - 2
+WHERE item_id IN (SELECT item_id FROM erp.item WHERE item_code IN ('P-CH-002', 'P-CH-003'))
+  AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
+UPDATE 2

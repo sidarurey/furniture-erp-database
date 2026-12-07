@@ -11,7 +11,11 @@
 -- order (by item_id, which is what erp.confirm_sales_order does with its
 -- "ORDER BY product_id" loop): the second session only waits, it is
 -- never part of a cycle.
--- Every transaction ends with ROLLBACK, so the reservations are not kept.
+-- Phase 1 transactions end with ROLLBACK. In phase 2 BOTH transactions
+-- COMMIT; session A records the reserved quantities before phase 2 and
+-- checks with a query afterwards that each product's final value equals
+-- start + 1 (A) + 1 (B), i.e. no reservation was lost; then it puts the
+-- two values back (cleanup).
 -- (Direct writes to erp.stock: see the note in g2_1_session_a.sql.)
 -- =====================================================================
 \if :{?t0}
@@ -58,5 +62,6 @@ WHERE item_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-CH-003')
   AND warehouse_id = (SELECT warehouse_id FROM erp.warehouse WHERE code = 'IST');
 
 SELECT pg_sleep_until(:'t0'::timestamptz + interval '0.5 s' + interval '6.5 s') \g /dev/null
-\echo '[B] done, roll back'
-ROLLBACK;
+\echo '[B t=7] done, commit'
+COMMIT;
+SELECT round(extract(epoch FROM clock_timestamp() - :'t0'::timestamptz)::numeric, 1) AS t_seconds;
