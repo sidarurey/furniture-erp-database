@@ -115,7 +115,7 @@ bonus/client/demo.sh cmpe351
 | Performance data: 300,000 extra rows in the stock ledger | [`perf/generate_perf_data.sql`](perf/generate_perf_data.sql) |
 | Indexes (composite, FK, partial, expression) and EXPLAIN (ANALYZE, BUFFERS) before/after | [`sql/07_indexes.sql`](sql/07_indexes.sql), [`perf/explain_results.txt`](perf/explain_results.txt) |
 | Concurrency: lost update, repeatable read, deadlock, write skew (two sessions each) | [`concurrency/`](concurrency/), real output in [`concurrency/output/`](concurrency/output/) |
-| Bonus: concurrency fix of G2.3 committed by both sessions and checked by a query (issue #4) | [`concurrency/g2_3_session_a.sql`](concurrency/g2_3_session_a.sql) |
+| Lecturer issue #4: in the fixed G2.3 scenario both sessions commit, a query checks final = start + 2 | [`concurrency/g2_3_session_a.sql`](concurrency/g2_3_session_a.sql) |
 | Bonus: the stock ledger partitioned by month in place, EXPLAIN with partition pruning (static, runtime, a case without pruning); tests pass on it | [`bonus/b1_partitioning.sql`](bonus/b1_partitioning.sql), [output](bonus/output/b1_partitioning.out) |
 | Bonus (S1): monthly sales materialized view, refresh strategy (nightly + on demand, CONCURRENTLY, staleness check, refresh log) | [`bonus/b2_monthly_sales_mv.sql`](bonus/b2_monthly_sales_mv.sql), [output](bonus/output/b2_monthly_sales_mv.out) |
 | Bonus (S1): month-over-month growth and 3-month moving average (window functions) | [`bonus/b3_window_analytics.sql`](bonus/b3_window_analytics.sql), [output](bonus/output/b3_window_analytics.out) |
