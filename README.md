@@ -121,7 +121,10 @@ bonus/client/demo.sh cmpe351
 | Bonus (S1): month-over-month growth and 3-month moving average (window functions) | [`bonus/b3_window_analytics.sql`](bonus/b3_window_analytics.sql), [output](bonus/output/b3_window_analytics.out) |
 | Bonus: pg_dump / pg_restore round trip, restored copy identical (data, code, policies, grants) | [`bonus/b4_backup_restore.sh`](bonus/b4_backup_restore.sh), [`bonus/b4_fingerprint.sql`](bonus/b4_fingerprint.sql), [output](bonus/output/b4_backup_restore.out) |
 | Bonus: client program calling the procedures with parameterized queries, SQL injection note | [`bonus/client/erp_client.c`](bonus/client/erp_client.c), [output](bonus/output/client_demo.out) |
-| ER diagram (final), report, video | coming next |
+| Lecturer issue #5: BR12 test with a fresh salary and a fresh list-price audit row; the auditor sees only the second | [`sql/21_security_tests.sql`](sql/21_security_tests.sql) |
+| ER diagram (final, page 1) and relational schema from the catalog (page 2) | [`docs/ER.pdf`](docs/ER.pdf), rebuilt by [`docs/er/build_er.sh`](docs/er/build_er.sh) |
+| Report (PDF, ER as appendix) | [`docs/REPORT.pdf`](docs/REPORT.pdf), source [`docs/report/REPORT.md`](docs/report/REPORT.md), rebuilt by [`docs/report/build_report.sh`](docs/report/build_report.sh) |
+| Video (≤ 8 min) | link follows |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)
