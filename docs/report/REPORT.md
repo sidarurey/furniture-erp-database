@@ -1,7 +1,7 @@
 <p><br><br><br><br><br><br></p>
 <h1 align="center">CMPE351 Database Systems<br>Project 03 — Final Report</h1>
 <p align="center"><br><b>Scenario S1 — Furniture ERP: Çınar Furniture Works</b><br>PostgreSQL 16 · schema <font face="Liberation Mono">erp</font></p>
-<p align="center"><br>Student: <b>[Name Surname, student number]</b><br>Repository: github.com/sidarurey/CMPE351-Project · tag <b>v1.0</b><br>December 2026</p>
+<p align="center"><br>Student: <b>Sidar Ürey</b> · 124200062<br>Istanbul Bilgi University<br>Repository: github.com/sidarurey/CMPE351-Project · tag <b>v1.0</b><br>December 2026</p>
 <p><br><br></p>
 
 **Contents**
