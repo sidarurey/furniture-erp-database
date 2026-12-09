@@ -1,7 +1,7 @@
 == 1. pg_dump -Fc cmpe351_build
-   dump file: 276K in 1s
+   dump file: 280K in 0s
    contents (pg_restore --list), objects by kind:
-       87 ACL erp
+       95 ACL erp
        49 CONSTRAINT erp
        35 FK CONSTRAINT
        29 COMMENT erp
@@ -16,12 +16,12 @@
 == 2. restore into a new database cmpe351_build_restored
    restored in 0s
 == 3. compare the fingerprints of cmpe351_build and cmpe351_build_restored
-   lines compared: 322
+   lines compared: 324
      acl        47
      constraint 129
      function   21
      index      61
-     policy     4
+     policy     6
      sequence   16
      table      25
      trigger    12

@@ -22,7 +22,7 @@ connected to cmpe351_build_client_demo as mert.kaya
 draft order SO-2026-9901 created for C-003: 2 x P-CH-001 from IST
 order_no | order_date | status | total_amount
 SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
-SO-2026-9901 | 2026-12-07 | DRAFT | 8500.00
+SO-2026-9901 | 2026-12-09 | DRAFT | 8500.00
 SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
 SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
 SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
@@ -37,7 +37,7 @@ $ PGUSER=mert.kaya erp_client confirm SO-2026-9901
 connected to cmpe351_build_client_demo as mert.kaya
 NOTICE: sales order SO-2026-9901 confirmed: 1 line(s) reserved in IST, total with VAT 10200.00
 order_no | status | total_amount | confirmed_at | shipped_at
-SO-2026-9901 | CONFIRMED | 8500.00 | 2026-12-07 14:45:31.851118+03 | NULL
+SO-2026-9901 | CONFIRMED | 8500.00 | 2026-12-09 19:34:27.619596+03 | NULL
 (1 row)
 (exit 0)
 
@@ -48,8 +48,8 @@ connected to cmpe351_build_client_demo as mert.kaya
 draft order SO-2026-9902 created for C-003: 40 x P-CH-001 from IST
 order_no | order_date | status | total_amount
 SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
-SO-2026-9902 | 2026-12-07 | DRAFT | 170000.00
-SO-2026-9901 | 2026-12-07 | CONFIRMED | 8500.00
+SO-2026-9902 | 2026-12-09 | DRAFT | 170000.00
+SO-2026-9901 | 2026-12-09 | CONFIRMED | 8500.00
 SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
 SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
 SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
@@ -70,9 +70,9 @@ connected to cmpe351_build_client_demo as mert.kaya
 draft order SO-2026-9904 created for C-003: 9999 x P-CH-001 from IST
 order_no | order_date | status | total_amount
 SO-2026-0496 | 2026-12-24 | INVOICED | 101970.00
-SO-2026-9904 | 2026-12-07 | DRAFT | 42495750.00
-SO-2026-9902 | 2026-12-07 | DRAFT | 170000.00
-SO-2026-9901 | 2026-12-07 | CONFIRMED | 8500.00
+SO-2026-9904 | 2026-12-09 | DRAFT | 42495750.00
+SO-2026-9902 | 2026-12-09 | DRAFT | 170000.00
+SO-2026-9901 | 2026-12-09 | CONFIRMED | 8500.00
 SO-2026-0426 | 2026-11-12 | INVOICED | 119970.00
 SO-2026-0345 | 2026-09-23 | INVOICED | 113490.00
 SO-2026-0205 | 2026-06-17 | INVOICED | 46260.00
@@ -105,7 +105,7 @@ $ PGUSER=emre.kurt erp_client ship SO-2026-9901
 connected to cmpe351_build_client_demo as emre.kurt
 NOTICE: sales order SO-2026-9901 shipped from IST and invoiced as INV-2026-0452 (total 10200.00 incl. VAT)
 order_no | status | total_amount | confirmed_at | shipped_at
-SO-2026-9901 | INVOICED | 8500.00 | 2026-12-07 14:45:31.851118+03 | 2026-12-07 14:45:31.989902+03
+SO-2026-9901 | INVOICED | 8500.00 | 2026-12-09 19:34:27.619596+03 | 2026-12-09 19:34:27.747032+03
 (1 row)
 (exit 0)
 

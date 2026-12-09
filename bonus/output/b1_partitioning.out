@@ -4,67 +4,67 @@ DO
 == before: one ordinary table
  rows_before | size  
 -------------+-------
-      304469 | 75 MB
+      304469 | 79 MB
 (1 row)
 
 Timing is on.
 BEGIN
-Time: 0.040 ms
+Time: 0.014 ms
 LOCK TABLE
-Time: 0.078 ms
+Time: 0.040 ms
 SELECT 5
-Time: 3.757 ms
+Time: 2.273 ms
 SELECT 2
-Time: 0.929 ms
+Time: 0.660 ms
 SELECT 10
-Time: 3.401 ms
+Time: 3.245 ms
 SELECT 1
-Time: 19.791 ms
+Time: 10.840 ms
 CREATE TABLE
-Time: 1.864 ms
+Time: 1.649 ms
 DO
-Time: 18.845 ms
+Time: 11.695 ms
 CREATE TABLE
-Time: 1.839 ms
+Time: 0.602 ms
 INSERT 0 304469
-Time: 956.071 ms
+Time: 656.013 ms
 DROP TABLE
-Time: 2.761 ms
+Time: 1.916 ms
 ALTER TABLE
-Time: 0.156 ms
+Time: 0.097 ms
 ALTER SEQUENCE
-Time: 0.189 ms
+Time: 0.104 ms
  setval 
 --------
  304496
 (1 row)
 
-Time: 0.205 ms
+Time: 0.306 ms
 ALTER TABLE
-Time: 287.264 ms
+Time: 177.442 ms
 DO
-Time: 584.531 ms
+Time: 370.451 ms
 CREATE INDEX
-Time: 24.101 ms
+Time: 22.622 ms
 CREATE INDEX
-Time: 254.144 ms
+Time: 156.845 ms
 DO
-Time: 2.781 ms
+Time: 1.553 ms
 CREATE FUNCTION
-Time: 0.348 ms
+Time: 18.469 ms
 REVOKE
-Time: 0.057 ms
+Time: 0.079 ms
 CREATE TRIGGER
-Time: 0.733 ms
+Time: 0.775 ms
 DO
-Time: 0.860 ms
+Time: 0.477 ms
 COMMENT
-Time: 0.102 ms
+Time: 0.309 ms
 psql:bonus/b1_partitioning.sql:252: NOTICE:  PASS: 304469 rows copied, total quantity unchanged, stock = SUM(ledger) for every stock row
 DO
-Time: 53.910 ms
+Time: 57.447 ms
 COMMIT
-Time: 3.775 ms
+Time: 3.092 ms
 Timing is off.
 ANALYZE
 == after: partitioned table, rows per partition
@@ -130,9 +130,9 @@ ANALYZE
          Filter: ((moved_at >= '2026-06-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
          Buffers: shared hit=394
  Planning:
-   Buffers: shared hit=38
- Planning Time: 0.094 ms
- Execution Time: 3.048 ms
+   Buffers: shared hit=37 read=1
+ Planning Time: 0.349 ms
+ Execution Time: 3.410 ms
 (11 rows)
 
 == P3: Q19-style history of one item in one warehouse for one quarter: 3 of 16 partitions,
@@ -142,26 +142,24 @@ ANALYZE
  Sort (actual rows=16 loops=1)
    Sort Key: m.moved_at
    Sort Method: quicksort  Memory: 25kB
-   Buffers: shared hit=15 read=7
+   Buffers: shared hit=15 read=9
    InitPlan 1 (returns $0)
-     ->  Seq Scan on item (actual rows=1 loops=1)
-           Filter: ((item_code)::text = 'M-002'::text)
-           Rows Removed by Filter: 83
-           Buffers: shared hit=1
+     ->  Index Scan using item_item_code_key on item (actual rows=1 loops=1)
+           Index Cond: ((item_code)::text = 'M-002'::text)
+           Buffers: shared hit=1 read=1
    InitPlan 2 (returns $1)
-     ->  Seq Scan on warehouse (actual rows=1 loops=1)
-           Filter: (code = 'IST'::bpchar)
-           Rows Removed by Filter: 2
-           Buffers: shared hit=1
+     ->  Index Scan using warehouse_code_key on warehouse (actual rows=1 loops=1)
+           Index Cond: (code = 'IST'::bpchar)
+           Buffers: shared hit=1 read=1
    ->  Append (actual rows=16 loops=1)
-         Buffers: shared hit=15 read=7
+         Buffers: shared hit=15 read=9
          ->  Bitmap Heap Scan on stock_movement_2026_04 m_1 (actual rows=5 loops=1)
                Recheck Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
                Heap Blocks: exact=4
-               Buffers: shared hit=6 read=3
+               Buffers: shared hit=6 read=5
                ->  Bitmap Index Scan on stock_movement_2026_04_item_id_warehouse_id_moved_at_idx (actual rows=5 loops=1)
                      Index Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
-                     Buffers: shared hit=2 read=3
+                     Buffers: shared hit=2 read=5
          ->  Bitmap Heap Scan on stock_movement_2026_05 m_2 (actual rows=5 loops=1)
                Recheck Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
                Heap Blocks: exact=4
@@ -177,10 +175,10 @@ ANALYZE
                      Index Cond: ((item_id = $0) AND (warehouse_id = $1) AND (moved_at >= '2026-04-01 00:00:00+03'::timestamp with time zone) AND (moved_at < '2026-07-01 00:00:00+03'::timestamp with time zone))
                      Buffers: shared read=2
  Planning:
-   Buffers: shared hit=137 read=7
- Planning Time: 0.460 ms
- Execution Time: 0.052 ms
-(41 rows)
+   Buffers: shared hit=151 read=6
+ Planning Time: 0.493 ms
+ Execution Time: 0.067 ms
+(39 rows)
 
 == P4: the period is a parameter (prepared statement, generic plan): pruning at execution time,
         shown as "Subplans Removed"
@@ -197,8 +195,8 @@ PREPARE
                      Subplans Removed: 15
                      ->  Parallel Seq Scan on stock_movement_2026_11 stock_movement_1 (actual rows=25050 loops=1)
                            Filter: ((moved_at >= $1) AND (moved_at < $2))
- Planning Time: 0.735 ms
- Execution Time: 3.158 ms
+ Planning Time: 0.862 ms
+ Execution Time: 3.694 ms
 (11 rows)
 
 DEALLOCATE
@@ -257,6 +255,6 @@ DO
 psql:bonus/b1_partitioning.sql:355: NOTICE:  PASS (refused): insufficient stock for P-CH-001 in IST: need 38, available 34
 DO
 
-== afterwards, on the same partitioned database (2026-12-07):
+== afterwards, on the same partitioned database (2026-12-09):
    psql -d cmpe351_part -f sql/20_tests.sql           → 45 PASS, 0 FAIL
-   psql -d cmpe351_part -f sql/21_security_tests.sql  → 31 PASS, 0 FAIL
+   psql -d cmpe351_part -f sql/21_security_tests.sql  → 34 PASS, 0 FAIL
