@@ -124,7 +124,7 @@ bonus/client/demo.sh cmpe351
 | Lecturer issue #5: BR12 test with a fresh salary and a fresh list-price audit row; the auditor sees only the second | [`sql/21_security_tests.sql`](sql/21_security_tests.sql) |
 | ER diagram (final, page 1) and relational schema from the catalog (page 2) | [`docs/ER.pdf`](docs/ER.pdf), rebuilt by [`docs/er/build_er.sh`](docs/er/build_er.sh) |
 | Report (PDF, ER as appendix) | [`docs/REPORT.pdf`](docs/REPORT.pdf), source [`docs/report/REPORT.md`](docs/report/REPORT.md), rebuilt by [`docs/report/build_report.sh`](docs/report/build_report.sh) |
-| Video (≤ 8 min) | link follows |
+| Video (≤ 8 min): script and the demo steps it runs | [`docs/demo/VIDEO.md`](docs/demo/VIDEO.md), [`docs/demo/video_demo.sql`](docs/demo/video_demo.sql); link follows |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)

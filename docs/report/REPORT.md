@@ -99,7 +99,7 @@ The decomposition is lossless (every split shares a key of one side, Heath) and 
 | BR9 VAT and payments | VAT and total CHECKs | `trg_payment_limit` locks the invoice | overpayment rejected (G1 rollback 2) |
 | BR10 no delete of referenced data | RESTRICT FKs; CASCADE for DRAFT lines | `trg_sales_order_delete` (only DRAFT) | delete of used customer/CONFIRMED order rejected |
 | BR11 audit | `audit_log`, insert-only | `trg_product_audit`, `trg_employee_audit` (old, new, user, time) | price change writes old/new/user |
-| BR12 salary confidential | — | grants + `v_employee_directory` (no salary) | 21_security_tests.sql |
+| BR12 salary confidential | — | column grants without `salary` + `v_employee_directory`; RLS hides the salary rows of `audit_log` from the auditor | 21_security_tests.sql (issue #5: auditor sees a new price row, not a new salary row) |
 
 **Atomicity (Part G1).** Two tests break an operation in the middle and show that nothing partial remains: (1) `complete_work_order` fails on its *last* material, after earlier PRODUCTION_OUT rows were written — afterwards the number of movements, the first material's stock and the work-order status are exactly as before; (2) a multi-step order flow (create, confirm, ship, invoice, pay) whose last step (a payment above the invoice total) is rejected inside one transaction — the movement, the order total and the audit rows are checked separately and none is left (lecturer issue #3). The build ends with **45 PASS / 0 FAIL** in `20_tests.sql` and **34 PASS / 0 FAIL** in `21_security_tests.sql`.
 
