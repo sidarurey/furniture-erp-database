@@ -295,6 +295,52 @@ END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
+-- BR12 with two fresh audit rows (lecturer issue #5): erp_admin changes a
+-- salary and a list price in the same test; the auditor must see the
+-- list-price row and must not see the salary row. The two audit_ids are
+-- passed on in transaction-local settings.
+-- ---------------------------------------------------------------------
+SET ROLE erp_admin;
+DO $$
+DECLARE v_before bigint; v_salary_id bigint; v_price_id bigint;
+BEGIN
+    SELECT coalesce(max(audit_id), 0) INTO v_before FROM erp.audit_log;
+    UPDATE erp.employee SET salary = salary + 250 WHERE employee_no = 'E-029';
+    SELECT max(audit_id) INTO v_salary_id FROM erp.audit_log
+    WHERE audit_id > v_before AND column_name = 'salary';
+    UPDATE erp.product SET list_price = list_price + 10
+    WHERE product_id = (SELECT item_id FROM erp.item WHERE item_code = 'P-TB-001');
+    SELECT max(audit_id) INTO v_price_id FROM erp.audit_log
+    WHERE audit_id > v_before AND column_name = 'list_price';
+    IF v_salary_id IS NULL OR v_price_id IS NULL THEN
+        RAISE EXCEPTION 'FAIL erp_admin: expected one new salary and one new list-price audit row (got %, %)',
+            v_salary_id, v_price_id;
+    END IF;
+    PERFORM set_config('erp_test.salary_audit_id', v_salary_id::text, true);
+    PERFORM set_config('erp_test.price_audit_id', v_price_id::text, true);
+    RAISE NOTICE 'PASS erp_admin allowed: salary change (audit row %) and list-price change (audit row %) written',
+        v_salary_id, v_price_id;
+END $$;
+RESET ROLE;
+
+SET ROLE auditor;
+DO $$
+DECLARE
+    v_salary_id bigint := current_setting('erp_test.salary_audit_id')::bigint;
+    v_price_id  bigint := current_setting('erp_test.price_audit_id')::bigint;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM erp.audit_log WHERE audit_id = v_price_id) THEN
+        RAISE EXCEPTION 'FAIL auditor: cannot see the list-price audit row %', v_price_id;
+    END IF;
+    IF EXISTS (SELECT 1 FROM erp.audit_log WHERE audit_id = v_salary_id) THEN
+        RAISE EXCEPTION 'FAIL auditor: sees the salary audit row %', v_salary_id;
+    END IF;
+    RAISE NOTICE 'PASS auditor (BR12): sees the new list-price audit row %, not the new salary audit row %',
+        v_price_id, v_salary_id;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
 -- auditor: reads everything except salaries (BR12), changes nothing
 -- ---------------------------------------------------------------------
 SET ROLE auditor;
