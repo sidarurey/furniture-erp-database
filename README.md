@@ -102,7 +102,7 @@ bonus/client/demo.sh cmpe351
 | The 20 queries (business question and expected rows above each) | [`sql/10_queries.sql`](sql/10_queries.sql) |
 | The five required views + updatable view `v_active_customers` WITH CHECK OPTION | [`sql/04_views.sql`](sql/04_views.sql) (rejected update demonstrated in [`sql/20_tests.sql`](sql/20_tests.sql)) |
 
-## Final (tag `v1.0`, in progress)
+## Final (tag `v1.0`)
 
 | Deliverable | File |
 |---|---|
@@ -125,7 +125,7 @@ bonus/client/demo.sh cmpe351
 | ER diagram (final, page 1) and relational schema from the catalog (page 2) | [`docs/ER.pdf`](docs/ER.pdf), rebuilt by [`docs/er/build_er.sh`](docs/er/build_er.sh) |
 | Report (PDF, ER as appendix) | [`docs/REPORT.pdf`](docs/REPORT.pdf), source [`docs/report/REPORT.md`](docs/report/REPORT.md), rebuilt by [`docs/report/build_report.sh`](docs/report/build_report.sh) |
 | Lecturer issue #6: the demo checks stock, ledger, invoice and order status after shipping against the expected values (PASS, or the run stops) | [`docs/demo/video_demo.sql`](docs/demo/video_demo.sql) step 2b |
-| Video (≤ 8 min): script and the demo steps it runs | [`docs/demo/VIDEO.md`](docs/demo/VIDEO.md), [`docs/demo/video_demo.sql`](docs/demo/video_demo.sql); link follows |
+| Demo walkthrough for the demo/oral session (no video: agreed with the lecturer) | [`docs/demo/DEMO.md`](docs/demo/DEMO.md), [`docs/demo/video_demo.sql`](docs/demo/video_demo.sql) |
 
 (Since 1 December 2026, the entries have no fixed deadlines: each can be
 submitted until the end of the term.)

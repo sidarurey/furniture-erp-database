@@ -1,7 +1,9 @@
-# Demo video — script (≤ 8 minutes)
+# Demo — walkthrough for the demo/oral session
 
-Recorded in a terminal in the repository folder, PostgreSQL 16 running.
-Every command below was run before recording; the times are a guide.
+No video is submitted (agreed with the lecturer); these are the steps for the live demo.
+
+Run in a terminal in the repository folder, PostgreSQL 16 running.
+Every command below has been run and checked; the times are a guide.
 
 | Time | What to show | Command |
 |---|---|---|

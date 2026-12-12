@@ -1,5 +1,5 @@
 -- =====================================================================
--- docs/demo/video_demo.sql — the steps shown in the demo video
+-- docs/demo/video_demo.sql — the steps shown in the live demo (docs/demo/DEMO.md)
 --
 -- Usage:   ./build.sh cmpe351
 --          psql -X -d cmpe351 -f docs/demo/video_demo.sql
