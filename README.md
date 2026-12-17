@@ -1,5 +1,7 @@
 # Çınar Furniture Works ERP — a PostgreSQL database (schema `erp`)
 
+[![build](https://github.com/sidarurey/furniture-erp-database/actions/workflows/ci.yml/badge.svg)](https://github.com/sidarurey/furniture-erp-database/actions/workflows/ci.yml)
+
 The database of
 **Çınar Furniture Works**, a furniture factory with three warehouses
 (Istanbul, Ankara, Izmir) that makes chairs, tables and cabinets.
