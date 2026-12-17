@@ -1,10 +1,9 @@
-Scenario: S1 — Furniture ERP
+# Çınar Furniture Works ERP — a PostgreSQL database (schema `erp`)
 
-# CMPE351 Project 03 — Çınar Furniture Works ERP (PostgreSQL, schema `erp`)
-
-Individual term project for CMPE351 Database Systems: the database of
+The database of
 **Çınar Furniture Works**, a furniture factory with three warehouses
 (Istanbul, Ankara, Izmir) that makes chairs, tables and cabinets.
+Built as an individual term project for a Database Systems course at İstanbul Bilgi University.
 
 ## Milestone 1 (tag `m1`)
 
