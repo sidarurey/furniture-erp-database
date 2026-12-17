@@ -7,6 +7,9 @@ The database of
 (Istanbul, Ankara, Izmir) that makes chairs, tables and cabinets.
 Built as an individual term project for a Database Systems course at İstanbul Bilgi University.
 
+![Relational schema: 23 tables with keys, foreign keys and ON DELETE rules](docs/relational.png)
+<sub>Generated from the built database by <code>docs/er/gen_relational.py</code>.</sub>
+
 ## Milestone 1 (tag `m1`)
 
 | Deliverable | File |
