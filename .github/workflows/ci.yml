@@ -24,3 +24,14 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Build schema, seed data and run the rule tests
         run: ./build.sh erp
+      - name: Report test counts
+        shell: bash
+        run: |
+          echo "### PostgreSQL ${{ matrix.postgres }}" >> "$GITHUB_STEP_SUMMARY"
+          for t in 20_tests 21_security_tests; do
+            psql -X -v ON_ERROR_STOP=1 -d erp -f "sql/$t.sql" > "$t.log" 2>&1 || { cat "$t.log"; exit 1; }
+            n=$(grep -c PASS "$t.log" || true)
+            echo "$t: $n checks passed" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            [ "$n" -gt 0 ]
+          done
