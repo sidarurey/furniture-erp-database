@@ -10,6 +10,17 @@ Built as an individual term project for a Database Systems course at İstanbul B
 ![Relational schema: 23 tables with keys, foreign keys and ON DELETE rules](docs/relational.png)
 <sub>Generated from the built database by <code>docs/er/gen_relational.py</code>.</sub>
 
+## Highlights
+
+- **23 tables** with a generated, deterministic sample business year and 20 business queries
+- **Business rules enforced in the database** by constraints, triggers and procedures, with a breaking test for every rule
+- **Security:** least-privilege roles and row-level security, with tests for allowed and denied actions
+- **Concurrency:** lost update, repeatable read, deadlock and write skew, each reproduced with two sessions
+- **Performance:** indexes compared before and after with `EXPLAIN (ANALYZE, BUFFERS)` on 300,000 extra rows
+
+**Quick start:** `./build.sh erp` builds everything from empty and runs the tests (needs a running PostgreSQL and `psql`).
+Full write-up: [report (PDF)](docs/REPORT.pdf).
+
 ## Milestone 1 (tag `m1`)
 
 | Deliverable | File |
